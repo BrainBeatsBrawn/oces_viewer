@@ -52,9 +52,26 @@ export namespace oces
         std::array<float, 3> single_colour = {0};
     };
 
+    struct photoreceptor
+    {
+    };
+
+    struct rhabdome
+    {
+    };
+
+    struct ommatidum
+    {
+        sm::vec<float, 3> position = {};
+        sm::vec<float, 3> direction = {};
+        float diameter = 0.0f;             // Units: m. Optical diameter.
+        float focal_offset = 0.0f;         // Units: m
+        float acceptance_angle = 0.0f;     // Units: radians. May be derived from diameter and focal offset or provided as initial measurement
+    };
+
     // This is a binary-compatible equivalent to struct cray::Ommatidium from cameras/CompoundEyeDataTypes.h in compound-ray.
     // Use reinterpret_cast<std::vector<oces::ommatidium>*>(ommatidia) if your ommatidia originate inside compound ray.
-    struct ommatidium
+    struct cray_ommatidium
     {
         sm::vec<float, 3> position = {};
         sm::vec<float, 3> direction = {};
@@ -416,15 +433,39 @@ export namespace oces
             }
         }
 
-        std::vector<oces::ommatidium> omm_vector()
+        void output_1_csv (const std::string& filename)
         {
-            std::vector<oces::ommatidium> rtn;
+            if (this->position.size() == this->orientation.size()
+                && this->position.size() == this->focal_offset.size()
+                && this->position.size() == this->acceptance_angle.size()) {
+
+                std::ofstream fout (filename.c_str(), std::ios::out | std::ios::trunc);
+                if (fout.is_open()) {
+                    for (size_t i = 0; i < this->position.size(); ++i) {
+                        fout << this->position[i].str_comma_separated (' ') << " "
+                             << this->orientation[i].str_comma_separated (' ')
+                             << " " << this->acceptance_angle[i]
+                             << " " << std::abs(this->focal_offset[i])
+                             << std::endl;
+                    }
+                    fout.close();
+                }
+            } else {
+                std::cerr << "position, orientation, focal_offset and "
+                          << "diameter/acceptance_angle should all have the same number of elements.\n";
+            }
+        }
+
+        // Return a vector of ommatidium structures
+        std::vector<oces::cray_ommatidium> omm_vector()
+        {
+            std::vector<oces::cray_ommatidium> rtn;
             if (this->position.size() == this->orientation.size()
                 && this->position.size() == this->focal_offset.size()
                 && this->position.size() == this->acceptance_angle.size()) {
                 rtn.resize (this->position.size());
                 for (size_t i = 0; i < this->position.size(); ++i) {
-                    rtn[i] = oces::ommatidium {
+                    rtn[i] = oces::cray_ommatidium {
                         this->position[i],
                         this->orientation[i],
                         this->acceptance_angle[i],

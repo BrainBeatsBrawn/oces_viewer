@@ -83,3 +83,11 @@ target_sources(oces2cray
   FILES ${OCES_READER_MODULES}
 )
 target_link_libraries(oces2cray ${HDF5_LIBRARIES})
+
+# OCES format to CSV files
+add_executable(oces2csv oces2csv.cpp)
+target_sources(oces2csv
+  PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${PROJECT_SOURCE_DIR}
+  FILES ${OCES_READER_MODULES}
+)
+target_link_libraries(oces2csv ${HDF5_LIBRARIES})
