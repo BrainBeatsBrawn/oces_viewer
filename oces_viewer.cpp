@@ -149,7 +149,7 @@ craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oce
         // To avoid 2D, don't add spherical projections
         std::cout << "Rotation about axis " << v.psrax << " by amount " << v.psr << " radians\n";
         sm::quaternion<float> psrotn (v.psrax, v.psr);
-        eyevm->add_spherical_projection (ptype, twod_tr, v.pscentre, v.psrad, psrotn, 0, oces_eye->position.size() / 2);
+        eyevm->add_spherical_projection (ptype, twod_tr, v.pscentre, v.psrad, psrotn, 0, oces_eye->ommatidia.size() / 2);
         if (oces_eye->mirrors.empty() == false) {
             sm::vec<> _pscentre = (oces_eye->mirrors[0] * v.pscentre).less_one_dim();
 
@@ -158,7 +158,7 @@ craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oce
             twod_tr.set_identity();
             twod_tr.translate (twod_shift_left);
             eyevm->add_spherical_projection (ptype, twod_tr, _pscentre, v.psrad, psrotn.invert(),
-                                             oces_eye->position.size() / 2, oces_eye->position.size());
+                                             oces_eye->ommatidia.size() / 2, oces_eye->ommatidia.size());
         }
     }
     eyevm->show_sphere = v.view_options.test (viewopts::show_sphere);
@@ -277,20 +277,20 @@ int main (int argc, char** argv)
     oces::eye* peye = oces_reader.get_eye();
 
     // Copy data into the ommatidia data structure
-    ommatidia->resize (peye->position.size());
-    std::cerr << "Copying " << peye->position.size() << " ommatidia\n";
-    for (size_t i = 0; i < peye->position.size(); ++i) {
-        (*ommatidia)[i].relativePosition = peye->position[i];
-        (*ommatidia)[i].relativeDirection = peye->orientation[i];
-        (*ommatidia)[i].focalPointOffset = peye->focal_offset[i];
-        (*ommatidia)[i].acceptanceAngleRadians = peye->acceptance_angle[i];
+    ommatidia->resize (peye->ommatidia.size());
+    std::cerr << "Copying " << peye->ommatidia.size() << " ommatidia\n";
+    for (size_t i = 0; i < peye->ommatidia.size(); ++i) {
+        (*ommatidia)[i].relativePosition = peye->ommatidia[i].position;
+        (*ommatidia)[i].relativeDirection = peye->ommatidia[i].orientation;
+        (*ommatidia)[i].focalPointOffset = peye->ommatidia[i].focal_offset;
+        (*ommatidia)[i].acceptanceAngleRadians = peye->ommatidia[i].acceptance_angle;
     }
     if (a_verbose) {
-        for (size_t i = 0; i < peye->position.size(); ++i) {
-            std::cout << "ommatidium[" << i << "]: posn = " <<  peye->position[i]
-                      << ",  orientn = " << peye->orientation[i]
-                      << ",  fo = " << peye->focal_offset[i]
-                      << ",  aa = " << peye->acceptance_angle[i]
+        for (size_t i = 0; i < peye->ommatidia.size(); ++i) {
+            std::cout << "ommatidium[" << i << "]: posn = " <<  peye->ommatidia[i].position
+                      << ",  orientn = " << peye->ommatidia[i].orientation
+                      << ",  fo = " << peye->ommatidia[i].focal_offset
+                      << ",  aa = " << peye->ommatidia[i].acceptance_angle
                       << std::endl;
         }
     }
@@ -455,12 +455,12 @@ int main (int argc, char** argv)
 
     } // end of constructions used to generate hexeye
 
-    auto aar = peye->acceptance_angle.range();
+    auto aar = peye->acceptance_angle_range();
     std::cout << "Acceptance angle range: "
               << (aar.min * sm::mathconst<float>::rad2deg) << " - " << (aar.max * sm::mathconst<float>::rad2deg)
-              << ", mean: " << (peye->acceptance_angle.mean() * sm::mathconst<float>::rad2deg) << std::endl;
-    std::cout << "Lens diameter range: " << peye->diameter.range()
-              << ", mean: " << peye->diameter.mean() << std::endl;
+              << ", mean: " << (peye->acceptance_angle_mean() * sm::mathconst<float>::rad2deg) << std::endl;
+    std::cout << "Lens diameter range: " << peye->diameter_range()
+              << ", mean: " << peye->diameter_mean() << std::endl;
 
     oces::eye_side eside = oces_reader.eye.get_eye_side();
     std::cout << "The main eye is a ";

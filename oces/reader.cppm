@@ -67,10 +67,7 @@ export namespace oces
         {
             // Resize output containers
             hex_z.resize (this->hg.num(), F{0});
-            hex_eye.orientation.resize (this->hg.num(), sm::vec<float>{});
-            hex_eye.focal_offset.resize (this->hg.num(), 0.0f);
-            hex_eye.diameter.resize (this->hg.num(), 0.0f);
-            hex_eye.acceptance_angle.resize (this->hg.num(), 0.0f);
+            hex_eye.ommatidia.resize (this->hg.num());
 
             const F d_thresh = this->hg.d;
 
@@ -94,16 +91,16 @@ export namespace oces
                 float a_sum = 0.0f;
                 for (std::uint32_t i = 0u; i < nearby.size(); ++i) {
                     z_sum += eye_z[nearby[i]];
-                    o_sum += ref_eye.orientation[nearby[i]];
-                    f_sum += ref_eye.focal_offset[nearby[i]];
-                    d_sum += ref_eye.diameter[nearby[i]];
-                    a_sum += ref_eye.acceptance_angle[nearby[i]];
+                    o_sum += ref_eye.ommatidia[nearby[i]].orientation;
+                    f_sum += ref_eye.ommatidia[nearby[i]].focal_offset;
+                    d_sum += ref_eye.ommatidia[nearby[i]].diameter;
+                    a_sum += ref_eye.ommatidia[nearby[i]].acceptance_angle;
                 }
                 hex_z[xi] = z_sum / nearby.size();
-                hex_eye.orientation[xi] = o_sum / nearby.size();
-                hex_eye.focal_offset[xi] = f_sum / nearby.size();
-                hex_eye.diameter[xi] = d_sum / nearby.size();
-                hex_eye.acceptance_angle[xi] = a_sum / nearby.size();
+                hex_eye.ommatidia[xi].orientation = o_sum / nearby.size();
+                hex_eye.ommatidia[xi].focal_offset = f_sum / nearby.size();
+                hex_eye.ommatidia[xi].diameter = d_sum / nearby.size();
+                hex_eye.ommatidia[xi].acceptance_angle = a_sum / nearby.size();
             }
         }
 
@@ -175,7 +172,7 @@ export namespace oces
             this->resample_eye_by_averaging (eye_z, this->hg_z, refeye, this->eye, coords2);
 
             // Build the oces::eye, which means transforming this->hg_z, etc
-            this->eye.position.resize (this->hg.num());
+            this->eye.ommatidia.resize (this->hg.num());
             auto tfm_position = refeye.eye_plane.eye_to_oces;
             for (std::uint32_t i = 0; i < this->hg.num(); ++i) {
                 const sm::vec<float> p = {
@@ -183,7 +180,7 @@ export namespace oces
                     static_cast<float>(this->hg.d_y[i]),
                     static_cast<float>(this->hg_z[i])
                 };
-                this->eye.position[i] = (tfm_position * p).less_one_dim();
+                this->eye.ommatidia[i].position = (tfm_position * p).less_one_dim();
             }
 
             if (!this->eye.mirrorplanes.empty()) {
@@ -399,18 +396,31 @@ export namespace oces
                 }
 
                 // Can now read the buffers into our member attributes position, orientation, etc
-                for (auto eye : eyes_OmmatidialProperties) {
+                for (auto _eye : eyes_OmmatidialProperties) {
                     int sz = static_cast<int>(ommatidialAccessors.size());
-                    if (eye["POSITION"] < sz) { this->get_buffer (model, ommatidialAccessors[eye["POSITION"]], this->eye.position); }
-                    if (eye["ORIENTATION"] < sz) { this->get_buffer (model, ommatidialAccessors[eye["ORIENTATION"]], this->eye.orientation); }
-                    if (eye["FOCAL_OFFSET"] < sz) { this->get_buffer (model, ommatidialAccessors[eye["FOCAL_OFFSET"]], this->eye.focal_offset); }
-                    if (eye["DIAMETER"] < sz) { this->get_buffer (model, ommatidialAccessors[eye["DIAMETER"]], this->eye.diameter); }
-                }
-
-                // Compound-ray eye files use acceptance angle, rather than optical lens diameter
-                this->eye.acceptance_angle.resize (this->eye.diameter.size(), 0.0f);
-                for (size_t i = 0; i < this->eye.diameter.size(); i++) {
-                    this->eye.acceptance_angle[i] = 2.0f * std::atan2 (this->eye.diameter[i] / 2.0f, std::abs (this->eye.focal_offset[i]));
+                    sm::vvec<sm::vec<float, 3>> _position;
+                    sm::vvec<sm::vec<float, 3>> _orientation;
+                    sm::vvec<float> _focal_offset;
+                    sm::vvec<float> _diameter;
+                    if (_eye["POSITION"] < sz) { this->get_buffer (model, ommatidialAccessors[_eye["POSITION"]], _position); }
+                    if (_eye["ORIENTATION"] < sz) { this->get_buffer (model, ommatidialAccessors[_eye["ORIENTATION"]], _orientation); }
+                    if (_eye["FOCAL_OFFSET"] < sz) { this->get_buffer (model, ommatidialAccessors[_eye["FOCAL_OFFSET"]], _focal_offset); }
+                    if (_eye["DIAMETER"] < sz) { this->get_buffer (model, ommatidialAccessors[_eye["DIAMETER"]], _diameter); }
+                    // Copy them into this->eye (FIXME: What if there are two eyes?)
+                    if (_position.size() != _orientation.size()
+                        || _position.size() != _focal_offset.size()
+                        ||  _position.size() != _diameter.size()) {
+                        throw std::runtime_error ("Malformed OCES file: POSITION, ORIENTATION, FOCAL_OFFSET and DIAMETER fields must have the same size.");
+                    }
+                    this->eye.ommatidia.resize (_position.size());
+                    for (std::uint32_t i = 0; i < _position.size(); ++i) {
+                        this->eye.ommatidia[i].position = _position[i];
+                        this->eye.ommatidia[i].orientation = _orientation[i];
+                        this->eye.ommatidia[i].focal_offset = _focal_offset[i];
+                        this->eye.ommatidia[i].diameter = _diameter[i];
+                        // Compound-ray eye files use acceptance angle, rather than optical lens diameter
+                        this->eye.ommatidia[i].acceptance_angle = 2.0f * std::atan2 (_diameter[i] / 2.0f, std::abs (_focal_offset[i]));
+                    }
                 }
 
                 // Read "mirrorPlanes" from "OCES_eyes"
@@ -475,26 +485,26 @@ export namespace oces
 
                 // Compute statistics on the eye
                 if (quiet == false) {
-                    std::cerr << "Number of ommatidia: " << this->eye.position.size() << std::endl;
+                    std::cerr << "Number of ommatidia: " << this->eye.ommatidia.size() << std::endl;
                     std::cerr << "Optical diameter mean/std: "
-                              << this->eye.diameter.mean() << " (" << this->eye.diameter.std() << ")\n";
+                              << this->eye.diameter_mean() << " (" << this->eye.diameter_std() << ")\n";
                     std::cerr << "Acceptance angle mean/std degrees: "
-                              << this->eye.acceptance_angle.mean() * sm::mathconst<float>::rad2deg
-                              << " (" << this->eye.acceptance_angle.std() * sm::mathconst<float>::rad2deg << ")\n";
+                              << this->eye.acceptance_angle_mean() * sm::mathconst<float>::rad2deg
+                              << " (" << this->eye.acceptance_angle_std() * sm::mathconst<float>::rad2deg << ")\n";
                 }
 
                 // FOV
                 // Find mean direction
                 sm::vec<float> mean_dir = {};
-                for (auto ori : this->eye.orientation) {
-                    sm::vec<float> orient = ori;
+                for (auto ori : this->eye.ommatidia) {
+                    sm::vec<float> orient = ori.orientation;
                     orient.renormalize();
                     mean_dir += orient;
                 }
-                mean_dir /= this->eye.orientation.size();
+                mean_dir /= this->eye.ommatidia.size();
                 sm::vvec<float> ang_from_mean;
-                for (auto ori : this->eye.orientation) {
-                    auto a = ori.angle (mean_dir);
+                for (auto ori : this->eye.ommatidia) {
+                    auto a = ori.orientation.angle (mean_dir);
                     ang_from_mean.push_back (a);
                 }
                 if (quiet == false) {

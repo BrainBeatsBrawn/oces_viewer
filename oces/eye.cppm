@@ -54,23 +54,34 @@ export namespace oces
 
     struct photoreceptor
     {
+        // Photoreceptor properties go here
     };
 
     struct rhabdome
     {
+        // Each rhabdome has an ID. Related to the row in the input CSV from which the OCES file was created.
+        std::uint32_t id = std::numeric_limits<std::uint32_t>::max();
+        // For now, there's a 1:1 link between rhabdomes and photoreceptors
+        photoreceptor pr;
     };
 
-    struct ommatidum
+    struct ommatidium
     {
+        // Each ommatidium has an ID. Probably related to the row in the input CSV from which the OCES file was created.
+        std::uint32_t id = std::numeric_limits<std::uint32_t>::max();
+
         sm::vec<float, 3> position = {};
-        sm::vec<float, 3> direction = {};
+        sm::vec<float, 3> orientation = {};
         float diameter = 0.0f;             // Units: m. Optical diameter.
         float focal_offset = 0.0f;         // Units: m
         float acceptance_angle = 0.0f;     // Units: radians. May be derived from diameter and focal offset or provided as initial measurement
+
+        // An ommatidium contains some rhabdomes.
+        std::vector<rhabdome> rhabdomes;
     };
 
     // This is a binary-compatible equivalent to struct cray::Ommatidium from cameras/CompoundEyeDataTypes.h in compound-ray.
-    // Use reinterpret_cast<std::vector<oces::ommatidium>*>(ommatidia) if your ommatidia originate inside compound ray.
+    // Use reinterpret_cast<std::vector<oces::cray_ommatidium>*>(ommatidia) if your ommatidia originate inside compound ray.
     struct cray_ommatidium
     {
         sm::vec<float, 3> position = {};
@@ -90,11 +101,8 @@ export namespace oces
     // head mesh and mirrors)
     struct eye
     {
-        sm::vvec<sm::vec<float, 3>> position = {};    // Units: m
-        sm::vvec<sm::vec<float, 3>> orientation = {}; // Units: m
-        sm::vvec<float> focal_offset = {};            // Units: m
-        sm::vvec<float> diameter = {};                // Optical diameter. Units: m
-        sm::vvec<float> acceptance_angle = {};        // Derived from diameter and focal offset. Units: radians.
+        // A compound eye consists of many ommatidia
+        std::vector<ommatidium> ommatidia = {};
 
         // position, projected onto the eye plane, and in the coordinate system defined by the eye
         // plane's normal (and what other vector? Probably a projection of uz, the forward axis in
@@ -147,6 +155,54 @@ export namespace oces
         // Ready to be used?
         bool ready = false;
 
+        float diameter_mean() const
+        {
+            float dsum = 0.0f;
+            for (auto omm : this->ommatidia) { dsum += omm.diameter; }
+            dsum /= this->ommatidia.size();
+            return dsum;
+        }
+
+        float diameter_std() const
+        {
+            sm::vvec<float> dia (this->ommatidia.size());
+            for (std::uint32_t i = 0; i < this->ommatidia.size(); ++i) {
+                dia[i] = this->ommatidia[i].diameter;
+            }
+            return dia.std();
+        }
+
+        sm::interval<float> diameter_range() const
+        {
+            auto rtn = sm::interval<float>::search_initialized();
+            for (auto omm : this->ommatidia) { rtn.update (omm.diameter); }
+            return rtn;
+        }
+
+        float acceptance_angle_mean() const
+        {
+            float dsum = 0.0f;
+            for (auto omm : this->ommatidia) { dsum += omm.acceptance_angle; }
+            dsum /= this->ommatidia.size();
+            return dsum;
+        }
+
+        float acceptance_angle_std() const
+        {
+            sm::vvec<float> dia (this->ommatidia.size());
+            for (std::uint32_t i = 0; i < this->ommatidia.size(); ++i) {
+                dia[i] = this->ommatidia[i].acceptance_angle;
+            }
+            return dia.std();
+        }
+
+        sm::interval<float> acceptance_angle_range() const
+        {
+            auto rtn = sm::interval<float>::search_initialized();
+            for (auto omm : this->ommatidia) { rtn.update (omm.acceptance_angle); }
+            return rtn;
+        }
+
         // An eye is 'right' if it 'looks in the negative x direction'. That is, if the mean value of
         // the x component of its orientation is < 0. (It is 'left' if this value is > 0).
         oces::eye_side get_eye_side() const
@@ -155,11 +211,11 @@ export namespace oces
             if (!this->ready) { return side; }
 
             // If no mirror, work out sum(x) for all orientations; if there's a mirror, then sum(x) over the first half.
-            std::uint32_t sz = this->orientation.size();
+            std::uint32_t sz = this->ommatidia.size();
             if (!this->mirrors.empty()) { sz /= 2u; }
 
             float x = 0.0f;
-            for (std::uint32_t i = 0u; i < sz; ++i) { x += this->orientation[i][0]; }
+            for (std::uint32_t i = 0u; i < sz; ++i) { x += this->ommatidia[i].orientation[0]; }
 
             if (x < 0.0f) {
                 side = oces::eye_side::right;
@@ -173,7 +229,7 @@ export namespace oces
         // Common function to find number of ommatidium in a single eye
         std::uint32_t get_omm_per_eye() const
         {
-            std::uint32_t omm_per_eye = this->orientation.size();
+            std::uint32_t omm_per_eye = this->ommatidia.size();
             if (!this->mirrorplanes.empty()) {
                 // Two eyes are stored in this->orientation.
                 omm_per_eye /= 2u;
@@ -244,10 +300,10 @@ export namespace oces
             for (std::uint32_t i = 0; i < omm_per_eye; ++i) {
                 sm::vec<float, 6> nearest_6 = {};
                 nearest_6.set_from (std::numeric_limits<float>::max());
-                const auto& pi = this->position[i];
+                const auto& pi = this->ommatidia[i].position;
                 for (std::uint32_t j = 0; j < omm_per_eye; ++j) {
                     if (j == i) { continue; }
-                    const auto& pj = this->position[j];
+                    const auto& pj = this->ommatidia[j].position;
                     const float dij = (pi - pj).length();
                     this->d_max = dij > this->d_max ? dij : this->d_max;
                     // If dij is less than any, replace the biggest
@@ -277,8 +333,8 @@ export namespace oces
             auto tfm_position = this->eye_plane.eye_to_oces.inverse();
             auto tfm_orientation = tfm_position.linear();
             for (std::uint32_t i = 0; i < omm_per_eye; ++i) {
-                this->eye_plane_coordinates[i] = (tfm_position * this->position[i]).less_one_dim();
-                this->eye_plane_orientation[i] = tfm_orientation * this->orientation[i];
+                this->eye_plane_coordinates[i] = (tfm_position * this->ommatidia[i].position).less_one_dim();
+                this->eye_plane_orientation[i] = tfm_orientation * this->ommatidia[i].orientation;
             }
         }
 
@@ -289,8 +345,8 @@ export namespace oces
             this->eye_plane.p.origin = {};
             this->eye_plane.p.normal = {};
             for (std::uint32_t i = 0; i < omm_per_eye; ++i) {
-                this->eye_plane.p.origin += this->position[i];
-                this->eye_plane.p.normal += this->orientation[i];
+                this->eye_plane.p.origin += this->ommatidia[i].position;
+                this->eye_plane.p.normal += this->ommatidia[i].orientation;
             }
             this->eye_plane.p.origin /= omm_per_eye;
             this->eye_plane.p.normal.renormalize();
@@ -323,20 +379,20 @@ export namespace oces
 
             for (std::uint32_t i = 0; i < omm_per_eye; ++i) {
                 // horz fov
-                auto onto_y_i = sm::geometry::vector_plane_projection (sm::vec<>::uy(), this->orientation[i]);
+                auto onto_y_i = sm::geometry::vector_plane_projection (sm::vec<>::uy(), this->ommatidia[i].orientation);
                 this->h_plane_orientation[i] = onto_y_i;
-                this->h_plane_position[i] = sm::geometry::vector_plane_projection (sm::vec<>::uy(), this->position[i]);
+                this->h_plane_position[i] = sm::geometry::vector_plane_projection (sm::vec<>::uy(), this->ommatidia[i].position);
                 // vert fov
-                auto onto_z_i = sm::geometry::vector_plane_projection (sm::vec<>::uz(), this->orientation[i]);
+                auto onto_z_i = sm::geometry::vector_plane_projection (sm::vec<>::uz(), this->ommatidia[i].orientation);
                 this->v_plane_orientation[i] = onto_z_i;
-                this->v_plane_position[i] = sm::geometry::vector_plane_projection (sm::vec<>::uz(), this->position[i]);
+                this->v_plane_position[i] = sm::geometry::vector_plane_projection (sm::vec<>::uz(), this->ommatidia[i].position);
 
                 // Compare angle to all others
                 for (std::uint32_t j = 0; j < omm_per_eye; ++j) {
                     if (j != i) {
                         // project onto the plane
-                        auto onto_y_j = sm::geometry::vector_plane_projection (sm::vec<>::uy(), this->orientation[j]); // horz fov
-                        auto onto_z_j = sm::geometry::vector_plane_projection (sm::vec<>::uz(), this->orientation[j]); // vert fov
+                        auto onto_y_j = sm::geometry::vector_plane_projection (sm::vec<>::uy(), this->ommatidia[j].orientation); // horz fov
+                        auto onto_z_j = sm::geometry::vector_plane_projection (sm::vec<>::uz(), this->ommatidia[j].orientation); // vert fov
 
                         float horz_ang = onto_y_i.angle (onto_y_j);
                         float vert_ang = onto_z_i.angle (onto_z_j);
@@ -368,112 +424,79 @@ export namespace oces
                 this->mirrors.clear();
 
                 // Get size for one eye
-                size_t sz = this->position.size();
+                size_t sz = this->ommatidia.size();
 
                 // Make space
-                this->position.resize (2 * sz);
-                this->orientation.resize (2 * sz);
-                this->focal_offset.resize (2 * sz);
-                this->diameter.resize (2 * sz);
-                this->acceptance_angle.resize (2 * sz);
+                this->ommatidia.resize (2 * sz);
 
                 sm::mat<float, 4> mirror = sm::mat<float, 4>::reflection (this->mirrorplanes[0].origin, this->mirrorplanes[0].normal);
                 this->mirrors.push_back (mirror); // Saved for client code to use
                 for (size_t i = 0; i < sz; ++i) {
                     // Mirror position and direction
-                    sm::vec<float> mpos = (mirror * this->position[i]).less_one_dim();
-                    sm::vec<float> mdir = (mirror * this->orientation[i]).less_one_dim();
-                    this->position[sz + i] = mpos;
-                    this->orientation[sz + i] = mdir;
+                    sm::vec<float> mpos = (mirror * this->ommatidia[i].position).less_one_dim();
+                    sm::vec<float> mdir = (mirror * this->ommatidia[i].orientation).less_one_dim();
+                    this->ommatidia[sz + i].position = mpos;
+                    this->ommatidia[sz + i].orientation = mdir;
                     // Focal offset, diameter and acceptance angle are simply copied
-                    this->focal_offset[sz + i] = this->focal_offset[i];
-                    this->diameter[sz + i] = this->diameter[i];
-                    this->acceptance_angle[sz + i] = this->acceptance_angle[i];
+                    this->ommatidia[sz + i].focal_offset = this->ommatidia[i].focal_offset;
+                    this->ommatidia[sz + i].diameter = this->ommatidia[i].diameter;
+                    this->ommatidia[sz + i].acceptance_angle = this->ommatidia[i].acceptance_angle;
                 }
             }
         }
 
         void output_compound_ray_csv (const std::string& filename)
         {
-            if (this->position.size() == this->orientation.size()
-                && this->position.size() == this->focal_offset.size()
-                && this->position.size() == this->acceptance_angle.size()) {
-
-                std::ofstream fout (filename.c_str(), std::ios::out | std::ios::trunc);
-                if (fout.is_open()) {
-                    for (size_t i = 0; i < this->position.size(); ++i) {
-                        fout << this->position[i].str_comma_separated (' ') << " "
-                             << this->orientation[i].str_comma_separated (' ')
-                             << " " << this->acceptance_angle[i]
-                             << " " << std::abs(this->focal_offset[i])
-                             << std::endl;
-                    }
-                    fout.close();
+            std::ofstream fout (filename.c_str(), std::ios::out | std::ios::trunc);
+            if (fout.is_open()) {
+                for (size_t i = 0; i < this->ommatidia.size(); ++i) {
+                    fout << this->ommatidia[i].position.str_comma_separated (' ') << " "
+                         << this->ommatidia[i].orientation.str_comma_separated (' ')
+                         << " " << this->ommatidia[i].acceptance_angle
+                         << " " << std::abs(this->ommatidia[i].focal_offset)
+                         << std::endl;
                 }
-            } else {
-                std::cerr << "position, orientation, focal_offset and "
-                          << "diameter/acceptance_angle should all have the same number of elements.\n";
+                fout.close();
             }
         }
 
         void output_compound_ray_csv()
         {
-            if (this->position.size() == this->orientation.size()
-                && this->position.size() == this->focal_offset.size()
-                && this->position.size() == this->acceptance_angle.size()) {
-                for (size_t i = 0; i < this->position.size(); ++i) {
-                    std::cout << this->position[i].str_comma_separated (' ') << " "
-                              << this->orientation[i].str_comma_separated (' ')
-                              << " " << this->acceptance_angle[i]
-                              << " " << std::abs(this->focal_offset[i])
-                              << std::endl;
-                }
-            } else {
-                std::cerr << "position, orientation, focal_offset and diameter/acceptance_angle should all have the same number of elements.\n";
+            for (size_t i = 0; i < this->ommatidia.size(); ++i) {
+                std::cout << this->ommatidia[i].position.str_comma_separated (' ') << " "
+                          << this->ommatidia[i].orientation.str_comma_separated (' ')
+                          << " " << this->ommatidia[i].acceptance_angle
+                          << " " << std::abs(this->ommatidia[i].focal_offset)
+                          << std::endl;
             }
         }
 
         void output_1_csv (const std::string& filename)
         {
-            if (this->position.size() == this->orientation.size()
-                && this->position.size() == this->focal_offset.size()
-                && this->position.size() == this->acceptance_angle.size()) {
-
-                std::ofstream fout (filename.c_str(), std::ios::out | std::ios::trunc);
-                if (fout.is_open()) {
-                    for (size_t i = 0; i < this->position.size(); ++i) {
-                        fout << this->position[i].str_comma_separated (' ') << " "
-                             << this->orientation[i].str_comma_separated (' ')
-                             << " " << this->acceptance_angle[i]
-                             << " " << std::abs(this->focal_offset[i])
-                             << std::endl;
-                    }
-                    fout.close();
+            std::ofstream fout (filename.c_str(), std::ios::out | std::ios::trunc);
+            if (fout.is_open()) {
+                for (size_t i = 0; i < this->ommatidia.size(); ++i) {
+                    fout << this->ommatidia[i].position.str_comma_separated (' ') << " "
+                         << this->ommatidia[i].orientation.str_comma_separated (' ')
+                         << " " << this->ommatidia[i].acceptance_angle
+                         << " " << std::abs(this->ommatidia[i].focal_offset)
+                         << std::endl;
                 }
-            } else {
-                std::cerr << "position, orientation, focal_offset and "
-                          << "diameter/acceptance_angle should all have the same number of elements.\n";
+                fout.close();
             }
         }
 
         // Return a vector of ommatidium structures
         std::vector<oces::cray_ommatidium> omm_vector()
         {
-            std::vector<oces::cray_ommatidium> rtn;
-            if (this->position.size() == this->orientation.size()
-                && this->position.size() == this->focal_offset.size()
-                && this->position.size() == this->acceptance_angle.size()) {
-                rtn.resize (this->position.size());
-                for (size_t i = 0; i < this->position.size(); ++i) {
-                    rtn[i] = oces::cray_ommatidium {
-                        this->position[i],
-                        this->orientation[i],
-                        this->acceptance_angle[i],
-                        std::abs(this->focal_offset[i])
-                    };
-                }
-            } else {
-                std::cerr << "position, orientation, focal_offset and diameter/acceptance_angle should all have the same number of elements.\n";
+            std::vector<oces::cray_ommatidium> rtn (this->ommatidia.size());
+            for (size_t i = 0; i < this->ommatidia.size(); ++i) {
+                rtn[i] = oces::cray_ommatidium {
+                    this->ommatidia[i].position,
+                    this->ommatidia[i].orientation,
+                    this->ommatidia[i].acceptance_angle,
+                    std::abs(this->ommatidia[i].focal_offset)
+                };
             }
             return rtn;
         }
