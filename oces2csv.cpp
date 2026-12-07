@@ -35,9 +35,8 @@ int main (int argc, char** argv)
     std::string filebase = filename;
     local::stripFileSuffix (filebase);
 
-    std::string fileeye = filebase + ".1.csv";
-    oces_reader.eye.output_1_csv (fileeye);
-    std::cout << "Wrote CSV file 1 " << fileeye << std::endl;
+    oces_reader.eye.output_csv_files (filebase);
+    std::cout << "Wrote CSV files using file basename " << filebase << std::endl;
 
     return 0;
 }

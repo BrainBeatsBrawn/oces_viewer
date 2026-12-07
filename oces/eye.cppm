@@ -52,11 +52,65 @@ export namespace oces
         std::array<float, 3> single_colour = {0};
     };
 
+    // Is the property measured, estimated, derived from measurements? This should be part of OCES.
+    enum class property_type : std::uint32_t
+    {
+        unknown,
+        measurement,
+        estimate,
+        derivation
+    };
+
+    std::string property_type_to_string (const property_type& ptype)
+    {
+        std::string rtn = "unknown";
+        if (ptype == property_type::measurement) { rtn = "measurement"; }
+        else if (ptype == property_type::estimate) { rtn = "estimate"; }
+        else if (ptype == property_type::derivation) { rtn = "derivation"; }
+        return rtn;
+    }
+
+    // Each set of properties may be measured, estimated or derived. The types of the data are
+    // stored in this struct (on a per-eye basis, rather than a per-ommatidium/per-rhabdome basis)
+    struct property_types
+    {
+        // Ommatidial properties
+        property_type position = property_type::unknown;
+        property_type orientation = property_type::unknown;
+        property_type diameter = property_type::unknown;
+        property_type focal_offset = property_type::unknown;
+        property_type acceptance_angle = property_type::unknown;
+
+        // Rhabdome/photoreceptor properties
+        property_type most_responsive_wavelength = property_type::unknown;
+    };
+
+    // Estimates of uncertainty in property measurements (also property estimates and derivations)
+    struct uncertainty
+    {
+        // Ommatidial properties
+
+        // Position is 3D. This is an uncertainty radius
+        float position = 0.0f;
+        // Orientation is 3D. This is an uncertainty radius
+        float orientation = 0.0f;
+        float diameter = 0.0f;
+        float focal_offset = 0.0f;
+        float acceptance_angle = 0.0f;
+
+        // Rhabdome/photoreceptor properties
+        float most_responsive_wavelength = 0.0f;
+    };
+
+    // Properties that pertain to a photoreceptor
     struct photoreceptor
     {
         // Photoreceptor properties go here
+        float most_responsive_wavelength = 0.0f; // Example of a possible property
+        // float responsiveness_width = 0.0f;    // Width of a Gaussian model of the responsiveness curve
     };
 
+    // Properties that pertain to a rhabdome, plus an associated photoreceptor
     struct rhabdome
     {
         // Each rhabdome has an ID. Related to the row in the input CSV from which the OCES file was created.
@@ -65,6 +119,7 @@ export namespace oces
         photoreceptor pr;
     };
 
+    // Properties of one ommatidium
     struct ommatidium
     {
         // Each ommatidium has an ID. Probably related to the row in the input CSV from which the OCES file was created.
@@ -90,6 +145,7 @@ export namespace oces
         float focal_offset = 0.0f;
     };
 
+    // Which side of the animal is the eye from?
     enum class eye_side : std::uint8_t
     {
         unknown,
@@ -98,11 +154,17 @@ export namespace oces
     };
 
     // The OCES eye contains the actual data about the ommatidia in the eye (along with an optional
-    // head mesh and mirrors)
+    // head mesh and mirrors). It contains all the information required to re-generate the gltf
     struct eye
     {
         // A compound eye consists of many ommatidia
         std::vector<ommatidium> ommatidia = {};
+
+        // We should save measurement uncertainty in OCES
+        uncertainty meas_uncertainty = {};
+
+        // We allow for the type of the property measurements/estimates to be stored
+        property_types prop_types = {};
 
         // position, projected onto the eye plane, and in the coordinate system defined by the eye
         // plane's normal (and what other vector? Probably a projection of uz, the forward axis in
@@ -154,6 +216,22 @@ export namespace oces
 
         // Ready to be used?
         bool ready = false;
+
+        // Does this eye have any rhabdomes specified?
+        bool have_rhabdomes() const
+        {
+            bool have_rhabdomes = false;
+            for (size_t omm_i = 0; omm_i < this->ommatidia.size(); ++omm_i) {
+                if (this->ommatidia[omm_i].rhabdomes.size() > 0) {
+                    have_rhabdomes = true;
+                    break;
+                }
+            }
+            return have_rhabdomes;
+        }
+
+        // Does this eye have any ommatidia specified?
+        bool have_ommatidia() const { return this->ommatidia.size() > 0; }
 
         float diameter_mean() const
         {
@@ -445,6 +523,24 @@ export namespace oces
             }
         }
 
+        // Read the eye/metadata table from a file like input_eye.csv
+        void read_eye_csv (const std::string& filename)
+        {
+            std::cout << "read " << filename << std::endl;
+        }
+
+        // Read the ommatidia table from a file like input_ommatidia.csv
+        void read_ommatidia_csv (const std::string& filename)
+        {
+            std::cout << "read " << filename << std::endl;
+        }
+
+        // Read the rhabdome/photoreceptor table from a file like input_rhabdomes.csv
+        void read_rhabdomes_csv (const std::string& filename)
+        {
+            std::cout << "read " << filename << std::endl;
+        }
+
         void output_compound_ray_csv (const std::string& filename)
         {
             std::ofstream fout (filename.c_str(), std::ios::out | std::ios::trunc);
@@ -471,18 +567,81 @@ export namespace oces
             }
         }
 
-        void output_1_csv (const std::string& filename)
+        // Generate the CSV in a format that the biologist would provide this information
+        void output_csv_files (const std::string& filename_base)
         {
-            std::ofstream fout (filename.c_str(), std::ios::out | std::ios::trunc);
-            if (fout.is_open()) {
-                for (size_t i = 0; i < this->ommatidia.size(); ++i) {
-                    fout << this->ommatidia[i].position.str_comma_separated (' ') << " "
-                         << this->ommatidia[i].orientation.str_comma_separated (' ')
-                         << " " << this->ommatidia[i].acceptance_angle
-                         << " " << std::abs(this->ommatidia[i].focal_offset)
-                         << std::endl;
+            if (this->have_ommatidia() == false) {
+                // No ommatidia, no files to output.
+                return;
+            }
+
+            bool have_rhab = this->have_rhabdomes();
+
+            // Outputs several files, one for ommatidia, one for rhabdome/photoreceptor, one for eye/metadata
+            std::string omm_filename = filename_base + "_ommatidia.csv";
+            std::string rhab_filename = filename_base + "_rhabdomes.csv";
+            std::string eye_filename = filename_base + "_eye.csv";
+            // std::string head_filename = filename_base + "_head.csv"; // head, too?
+
+            // The per-eye metadata CSV is in col format
+            std::ofstream fout_eye (eye_filename.c_str(), std::ios::out | std::ios::trunc);
+            if (fout_eye.is_open()) {
+
+                fout_eye << "Property,Type,Uncertainty\n";
+
+                fout_eye << "position," << oces::property_type_to_string (this->prop_types.position)
+                         << "," << this->meas_uncertainty.position << '\n'
+                         << "orientation," << oces::property_type_to_string (this->prop_types.orientation)
+                         << "," << this->meas_uncertainty.orientation << '\n'
+                         << "diameter," << oces::property_type_to_string (this->prop_types.diameter)
+                         << "," << this->meas_uncertainty.diameter << '\n'
+                         << "focal_offset," << oces::property_type_to_string (this->prop_types.focal_offset)
+                         << "," << this->meas_uncertainty.focal_offset << '\n'
+                         << "acceptance_angle," << oces::property_type_to_string (this->prop_types.acceptance_angle)
+                         << "," << this->meas_uncertainty.acceptance_angle << '\n'
+                         << "most_responsive_wavelength," << oces::property_type_to_string (this->prop_types.most_responsive_wavelength)
+                         << "," << this->meas_uncertainty.most_responsive_wavelength << '\n';
+
+                fout_eye.close();
+            }
+
+            std::ofstream fout_omm (omm_filename.c_str(), std::ios::out | std::ios::trunc);
+            std::ofstream fout_rhab;
+            if (have_rhab) {
+                fout_rhab.open (rhab_filename.c_str(), std::ios::out | std::ios::trunc);
+            }
+
+            if (fout_omm.is_open() && (!have_rhab || fout_rhab.is_open())) {
+                fout_omm << "header_line,ommatidium_index,position_x,position_y,position_z,"
+                         << "orientation_x,orientation_y,orientation_z,acceptance_angle,focal_offset,diameter\n";
+                if (have_rhab) {
+                    fout_rhab << "header_line,rhabdome_index,ommatidium_index,most_responsive_wavelenth\n";
                 }
-                fout.close();
+                for (size_t omm_i = 0; omm_i < this->ommatidia.size(); ++omm_i) {
+                    fout_omm << "ommatidium_line," << this->ommatidia[omm_i].id << ","
+                             << this->ommatidia[omm_i].position.str_comma_separated (',') << ","
+                             << this->ommatidia[omm_i].orientation.str_comma_separated (',')
+                             << "," << this->ommatidia[omm_i].acceptance_angle
+                             << "," << std::abs(this->ommatidia[omm_i].focal_offset)
+                             << "," << this->ommatidia[omm_i].diameter
+                             << std::endl;
+                    if (have_rhab) {
+                        for (size_t rhab_i = 0; rhab_i < this->ommatidia[omm_i].rhabdomes.size(); ++rhab_i) {
+                            fout_rhab << "rhabdome_line," << this->ommatidia[omm_i].rhabdomes[rhab_i].id
+                                      << "," << this->ommatidia[omm_i].id
+                                      << "," << this->ommatidia[omm_i].rhabdomes[rhab_i].pr.most_responsive_wavelength
+                                      << std::endl;
+                        }
+                    }
+                }
+                fout_omm.close();
+                if (have_rhab) { fout_rhab.close(); }
+            } else {
+                std::cerr << "Failed to open files (" << omm_filename;
+                if (have_rhab) {
+                    std::cerr << " and " << rhab_filename;
+                }
+                std::cerr << ") for output" << std::endl;
             }
         }
 
