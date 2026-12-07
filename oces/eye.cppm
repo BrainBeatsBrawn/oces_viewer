@@ -9,12 +9,13 @@ module;
 
 export module oces.eye;
 
-export import sm.mathconst;
+import sm.mat;
+import sm.util;
+import sm.geometry;
+import sm.centroid;
 export import sm.vvec;
 export import sm.vec;
-export import sm.mat;
-export import sm.geometry;
-import sm.centroid;
+export import sm.interval;
 
 export namespace oces
 {
@@ -68,6 +69,15 @@ export namespace oces
         else if (ptype == property_type::estimate) { rtn = "estimate"; }
         else if (ptype == property_type::derivation) { rtn = "derivation"; }
         return rtn;
+    }
+
+    property_type string_to_property_type (const std::string& s)
+    {
+        property_type pt = property_type::unknown;
+        if (s == "measurement") { pt = property_type::measurement; }
+        else if (s == "estimate") { pt = property_type::estimate; }
+        else if (s == "derivation") { pt = property_type::derivation; }
+        return pt;
     }
 
     // Each set of properties may be measured, estimated or derived. The types of the data are
@@ -529,10 +539,78 @@ export namespace oces
             }
         }
 
+        void read_eye_csv_property_section_line (const std::string& line)
+        {
+            if (line.find ("Property") == 0) { return; } // ignore header
+
+            // Tokenize line
+            std::vector<std::string> tokens = sm::util::string_to_vector (line, ",");
+            if (tokens.size() != 3) { // Note hardcoded format. 3 columns expected; Property,Type,Uncertainty
+                throw std::runtime_error ("read_eye_csv_property_section_line: incorrect number of cols (expect 3)");
+            }
+            if (tokens[0] == "position") {
+                this->prop_types.position = oces::string_to_property_type (tokens[1]);
+                this->meas_uncertainty.position = std::stof (tokens[2]);
+            } else if (tokens[0] == "orientation") {
+                this->prop_types.orientation = oces::string_to_property_type (tokens[1]);
+                this->meas_uncertainty.orientation = std::stof (tokens[2]);
+            } else if (tokens[0] == "diameter") {
+                this->prop_types.diameter = oces::string_to_property_type (tokens[1]);
+                this->meas_uncertainty.diameter = std::stof (tokens[2]);
+            } else if (tokens[0] == "focal_offset") {
+                this->prop_types.focal_offset = oces::string_to_property_type (tokens[1]);
+                this->meas_uncertainty.focal_offset = std::stof (tokens[2]);
+            } else if (tokens[0] == "acceptance_angle") {
+                this->prop_types.acceptance_angle = oces::string_to_property_type (tokens[1]);
+                this->meas_uncertainty.acceptance_angle = std::stof (tokens[2]);
+            } else if (tokens[0] == "most_responsive_wavelength") {
+                this->prop_types.most_responsive_wavelength = oces::string_to_property_type (tokens[1]);
+                this->meas_uncertainty.most_responsive_wavelength = std::stof (tokens[2]);
+            }
+        }
+
+        void read_eye_csv_mirror_section_line (const std::string& line)
+        {
+            if (line.find ("Mirror_param") == 0) { return; } // ignore header
+
+            std::vector<std::string> tokens = sm::util::string_to_vector (line, ",");
+            if (tokens.size() != 2) { // Note hardcoded format. 2 columns expected; Mirror_param,value
+                throw std::runtime_error ("read_eye_csv_mirror_section_line: incorrect number of cols (expect 2)");
+            }
+
+            if (this->mirrorplanes.empty()) {
+                oces::plane p;
+                this->mirrorplanes.push_back (p);
+            }
+            if (tokens[0] == "mirrorplane_0_origin") {
+                this->mirrorplanes[0].origin.set_from_str (tokens[1], " ");
+            } else if (tokens[0] == "mirrorplane_0_normal") {
+                this->mirrorplanes[0].normal.set_from_str (tokens[1], " ");
+            }
+        }
+
         // Read the eye/metadata table from a file like input_eye.csv
         void read_eye_csv (const std::string& filename)
         {
             std::cout << "read " << filename << std::endl;
+            std::ifstream fin (filename.c_str(), std::ios::in);
+            std::string line = {};
+            bool in_property_section = true; // The file has a 'property section' then a 'mirror section'
+            if (fin.is_open()) {
+                while (getline (fin, line)) {
+                    if (in_property_section) {
+                        if (line.empty()) {
+                            in_property_section = false;
+                        } else {
+                            this->read_eye_csv_property_section_line (line);
+                        }
+                    } else { // in mirror section
+                        this->read_eye_csv_mirror_section_line (line);
+                    }
+                }
+            } else {
+                throw std::runtime_error ("Failed to read eye.csv file");
+            }
 
         }
 
@@ -614,8 +692,8 @@ export namespace oces
                     fout_eye << "\nMirror_param,Value\n";
                     std::uint32_t mi = 0u;
                     for (auto mp : this->mirrorplanes) {
-                        fout_eye << "mirrorplane_" << mi << "_origin,(" << mp.origin.str_comma_separated(' ') << ")\n"
-                                 << "mirrorplane_" << mi++ << "_normal,(" << mp.normal.str_comma_separated(' ') << ")\n";
+                        fout_eye << "mirrorplane_" << mi << "_origin," << mp.origin.str_comma_separated(' ') << "\n"
+                                 << "mirrorplane_" << mi++ << "_normal," << mp.normal.str_comma_separated(' ') << "\n";
                     }
                 }
 

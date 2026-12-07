@@ -7,15 +7,15 @@ module;
 
 export module oces.hexeye;
 
-export import sm.mathconst;
-export import sm.vvec;
-export import sm.vec;
-export import sm.mat;
-export import sm.hexgrid;
+import sm.mathconst;
+import sm.vec;
+import sm.mat;
 import sm.hexgrid.hdf;
-export import sm.bezcurvepath;
 import sm.bezcurve;
-import sm.algo; // geometry
+import sm.geometry;
+export import sm.vvec;
+export import sm.hexgrid;
+export import sm.bezcurvepath;
 
 export import oces.eye;
 
