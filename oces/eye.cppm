@@ -221,7 +221,12 @@ export namespace oces
         bool have_rhabdomes() const
         {
             bool have_rhabdomes = false;
-            for (size_t omm_i = 0; omm_i < this->ommatidia.size(); ++omm_i) {
+
+            // Ignore any mirror-generated eye (just means counting less)
+            std::uint32_t sz = this->ommatidia.size();
+            if (!this->mirrors.empty()) { sz /= 2u; }
+
+            for (size_t omm_i = 0; omm_i < sz; ++omm_i) {
                 if (this->ommatidia[omm_i].rhabdomes.size() > 0) {
                     have_rhabdomes = true;
                     break;
@@ -513,6 +518,7 @@ export namespace oces
                     // Mirror position and direction
                     sm::vec<float> mpos = (mirror * this->ommatidia[i].position).less_one_dim();
                     sm::vec<float> mdir = (mirror * this->ommatidia[i].orientation).less_one_dim();
+                    this->ommatidia[sz + i].id = sz + i;
                     this->ommatidia[sz + i].position = mpos;
                     this->ommatidia[sz + i].orientation = mdir;
                     // Focal offset, diameter and acceptance angle are simply copied
@@ -527,6 +533,7 @@ export namespace oces
         void read_eye_csv (const std::string& filename)
         {
             std::cout << "read " << filename << std::endl;
+
         }
 
         // Read the ommatidia table from a file like input_ommatidia.csv
@@ -602,6 +609,16 @@ export namespace oces
                          << "most_responsive_wavelength," << oces::property_type_to_string (this->prop_types.most_responsive_wavelength)
                          << "," << this->meas_uncertainty.most_responsive_wavelength << '\n';
 
+                // Also mirror info
+                if (!this->mirrorplanes.empty()) {
+                    fout_eye << "\nMirror_param,Value\n";
+                    std::uint32_t mi = 0u;
+                    for (auto mp : this->mirrorplanes) {
+                        fout_eye << "mirrorplane_" << mi << "_origin,(" << mp.origin.str_comma_separated(' ') << ")\n"
+                                 << "mirrorplane_" << mi++ << "_normal,(" << mp.normal.str_comma_separated(' ') << ")\n";
+                    }
+                }
+
                 fout_eye.close();
             }
 
@@ -611,13 +628,17 @@ export namespace oces
                 fout_rhab.open (rhab_filename.c_str(), std::ios::out | std::ios::trunc);
             }
 
+            // We write out the non-mirrored eye, along with the mirror plane information
+            std::uint32_t sz = this->ommatidia.size();
+            if (!this->mirrors.empty()) { sz /= 2u; }
+
             if (fout_omm.is_open() && (!have_rhab || fout_rhab.is_open())) {
                 fout_omm << "header_line,ommatidium_index,position_x,position_y,position_z,"
                          << "orientation_x,orientation_y,orientation_z,acceptance_angle,focal_offset,diameter\n";
                 if (have_rhab) {
                     fout_rhab << "header_line,rhabdome_index,ommatidium_index,most_responsive_wavelenth\n";
                 }
-                for (size_t omm_i = 0; omm_i < this->ommatidia.size(); ++omm_i) {
+                for (size_t omm_i = 0; omm_i < sz; ++omm_i) {
                     fout_omm << "ommatidium_line," << this->ommatidia[omm_i].id << ","
                              << this->ommatidia[omm_i].position.str_comma_separated (',') << ","
                              << this->ommatidia[omm_i].orientation.str_comma_separated (',')
