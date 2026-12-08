@@ -19,6 +19,16 @@ export import sm.interval;
 
 export namespace oces
 {
+    //! A version definition for this OCES implementation
+    constexpr std::uint32_t version_major = 0;
+    constexpr std::uint32_t version_minor = 1;
+    //! Returns a string for the version of the mathplot library
+    std::string version_string()
+    {
+        std::string vers = std::to_string (oces::version_major) + std::string(".") + std::to_string (oces::version_minor);
+        return vers;
+    }
+
     // A 2D plane in 3D, defined by an origin and a normal
     struct plane
     {
