@@ -17,6 +17,7 @@ macro(setup_module_variables_for_oces_viewer oces_directory maths_directory math
     ${SM_VVEC_MODULES}
     ${SM_VEC_MODULES}
     ${SM_MAT_MODULES}
+    ${SM_BASE64_MODULES}
     ${maths_directory}/sm/centroid.cppm
     ${SM_GEOMETRY_MODULES}
     ${SM_HEXGRID_MODULES}

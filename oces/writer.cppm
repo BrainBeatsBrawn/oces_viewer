@@ -7,13 +7,23 @@ module;
 #include <fstream>
 #include <chrono>
 #include <filesystem>
+#include <vector>
 
 export module oces.writer;
 
 export import oces.eye;
+import sm.vec;
+import sm.vvec;
+import sm.base64;
 
 export namespace oces
 {
+    union float_bytes
+    {
+        float f;
+        std::uint8_t bytes[sizeof(float)];
+    };
+
     struct writer
     {
         // Potentially a method of oces::eye? See how complex it gets...
@@ -41,9 +51,8 @@ export namespace oces
             gltf_materials (fout);
             gltf_meshes (e, fout);
             gltf_oces_extension (e, fout);
-#if 0
             gltf_buffers (e, fout);
-#endif
+
             fout << "}\n"; // JSON end
         }
 
@@ -169,121 +178,182 @@ export namespace oces
                  << "      }\n"
                  << "      ],\n"
                  << "      \"ommatidialProperties\" : [\n"
-                 << "      { \"type\" : \"ACCESSOR\", \"value\" : 4 }\n"
-                 << "      { \"type\" : \"ACCESSOR\", \"value\" : 5 }\n"
-                 << "      { \"type\" : \"ACCESSOR\", \"value\" : 6 }\n"
-                 << "      { \"type\" : \"ACCESSOR\", \"value\" : 7 }\n"
+                 << "        { \"type\" : \"ACCESSOR\", \"value\" : 0 }\n"
+                 << "        { \"type\" : \"ACCESSOR\", \"value\" : 1 }\n"
+                 << "        { \"type\" : \"ACCESSOR\", \"value\" : 2 }\n"
+                 << "        { \"type\" : \"ACCESSOR\", \"value\" : 4 }\n"
                  << "      ]\n"
                  << "    }\n" // OCES_eyes
                  << "  }\n"; // extensions
         }
 
-#if 0
+        std::string base64_vvecvecs (const sm::vvec<sm::vec<float, 3>>& vofv) const
+        {
+            std::vector<std::uint8_t> _bytes ((vofv.size() * 12), 0); // 3 floats per vec, 4 bytes per float
+            std::size_t b = 0u;
+            float_bytes fb;
+            for (auto v : vofv) {
+                for (auto i : v) {
+                    fb.f = i;
+                    _bytes[b++] = fb.bytes[0];
+                    _bytes[b++] = fb.bytes[1];
+                    _bytes[b++] = fb.bytes[2];
+                    _bytes[b++] = fb.bytes[3];
+                }
+            }
+            return sm::base64::encode (_bytes);
+        }
+        std::size_t bytes_vvecvecs (const sm::vvec<sm::vec<float, 3>>& vofv) const { return (3 * sizeof(float) * vofv.size()); }
+
+        std::string base64_vvecfloats (const sm::vvec<float>& voff) const
+        {
+            std::vector<std::uint8_t> _bytes ((voff.size() * 4), 0); // 4 bytes per float
+            std::size_t b = 0u;
+            float_bytes fb;
+            for (auto i : voff) {
+                fb.f = i;
+                _bytes[b++] = fb.bytes[0];
+                _bytes[b++] = fb.bytes[1];
+                _bytes[b++] = fb.bytes[2];
+                _bytes[b++] = fb.bytes[3];
+            }
+            return sm::base64::encode (_bytes);
+        }
+        std::size_t bytes_vvecfloats (const sm::vvec<float>& voff) const { return (sizeof(float) * voff.size()); }
+
         // Output the buffers, bufferviews and accessors sections of glTF
-        void gltf_buffers (std::ofstream& fout) const
+        void gltf_buffers (const oces::eye& e, std::ofstream& fout) const
         {
             // Our buffers are:
             // A position column from the ommatidia table (motivates memory in this writer struct)
 
-            // glTF buffers
-            fout << "  \"buffers\" : [\n";
-            for (std::size_t vmi = 0u; vmi < this->vm.size(); ++vmi) {
-                // indices
-                fout << "    {\"uri\" : \"data:application/octet-stream;base64," << this->vm[vmi]->indices_base64() << "\", "
-                     << "\"byteLength\" : " << this->vm[vmi]->indices_bytes() << "},\n";
-                // pos
-                fout << "    {\"uri\" : \"data:application/octet-stream;base64," << this->vm[vmi]->vpos_base64() << "\", "
-                     << "\"byteLength\" : " << this->vm[vmi]->vpos_bytes() << "},\n";
-                // col
-                fout << "    {\"uri\" : \"data:application/octet-stream;base64," << this->vm[vmi]->vcol_base64() << "\", "
-                     << "\"byteLength\" : " << this->vm[vmi]->vcol_bytes() << "},\n";
-                // norm
-                fout << "    {\"uri\" : \"data:application/octet-stream;base64," << this->vm[vmi]->vnorm_base64() << "\", "
-                     << "\"byteLength\" : " << this->vm[vmi]->vnorm_bytes() << "}";
-                fout << (vmi < this->vm.size()-1 ? ",\n" : "\n");
+            // Rearrange the memory from the oces::eye
+            sm::vvec<sm::vec<float, 3>> omm_positions (e.ommatidia.size());
+            sm::vvec<sm::vec<float, 3>> omm_orientations (e.ommatidia.size());
+            sm::vvec<float> omm_focal_offsets (e.ommatidia.size());
+            sm::vvec<float> omm_acceptance_angles (e.ommatidia.size());
+            sm::vvec<float> omm_diameters (e.ommatidia.size());
+
+            for (std::uint32_t i = 0; i < e.ommatidia.size(); ++i) {
+                omm_positions[i] = e.ommatidia[i].position;
+                omm_orientations[i] = e.ommatidia[i].orientation;
+                omm_focal_offsets[i] = e.ommatidia[i].focal_offset;
+                omm_acceptance_angles[i] = e.ommatidia[i].acceptance_angle;
+                omm_diameters[i] = e.ommatidia[i].diameter;
             }
+
+            // glTF accessors
+            fout << "  \"accessors\" : [\n";
+
+            fout << "    { ";
+            fout << "\"bufferView\" : " << 0 << ", ";
+            fout << "\"byteOffset\" : 0, ";
+            fout << "\"componentType\" : 5126, ";
+            fout << "\"type\" : \"VEC3\", ";
+            fout << "\"count\" : " << omm_positions.size();
+            // vertex position requires max/min to be specified in the gltf format. Not certain it's required for this buffer
+            auto omm_positions_range = omm_positions.range();
+            fout << ", \"max\" : " << omm_positions_range.max.str_mat() << ", ";
+            fout << "\"min\" : " << omm_positions_range.min.str_mat();
+            fout << " },\n";
+
+            fout << "    { ";
+            fout << "\"bufferView\" : " << 1 << ", ";
+            fout << "\"byteOffset\" : 0, ";
+            fout << "\"componentType\" : 5126, ";
+            fout << "\"type\" : \"VEC3\", ";
+            fout << "\"count\" : " << omm_orientations.size();
+            auto omm_orientations_range = omm_orientations.range();
+            fout << ", \"max\" : " << omm_orientations_range.max.str_mat() << ", ";
+            fout << "\"min\" : " << omm_orientations_range.min.str_mat();
+            fout << " },\n";
+
+            fout << "    { ";
+            fout << "\"bufferView\" : " << 2 << ", ";
+            fout << "\"byteOffset\" : 0, ";
+            fout << "\"componentType\" : 5126, ";
+            fout << "\"type\" : \"SCALAR\", ";
+            fout << "\"count\" : " << omm_focal_offsets.size();
+            fout << " },\n";
+
+            fout << "    { ";
+            fout << "\"bufferView\" : " << 3 << ", ";
+            fout << "\"byteOffset\" : 0, ";
+            fout << "\"componentType\" : 5126, ";
+            fout << "\"type\" : \"SCALAR\", ";
+            fout << "\"count\" : " << omm_acceptance_angles.size();
+            fout << " },\n";
+
+            fout << "    { ";
+            fout << "\"bufferView\" : " << 4 << ", ";
+            fout << "\"byteOffset\" : 0, ";
+            fout << "\"componentType\" : 5126, ";
+            fout << "\"type\" : \"SCALAR\", ";
+            fout << "\"count\" : " << omm_diameters.size();
+            fout << " }\n";
+
             fout << "  ],\n";
 
             // glTF bufferViews
             fout << "  \"bufferViews\" : [\n";
-            for (std::size_t vmi = 0u; vmi < this->vm.size(); ++vmi) {
-                // indices
-                fout << "    { ";
-                fout << "\"buffer\" : " << vmi*4 << ", ";
-                fout << "\"byteOffset\" : 0, ";
-                fout << "\"byteLength\" : " << this->vm[vmi]->indices_bytes() << ", ";
-                fout << "\"target\" : 34963 ";
-                fout << " },\n";
-                // vpos
-                fout << "    { ";
-                fout << "\"buffer\" : " << 1+vmi*4 << ", ";
-                fout << "\"byteOffset\" : 0, ";
-                fout << "\"byteLength\" : " << this->vm[vmi]->vpos_bytes() << ", ";
-                fout << "\"target\" : 34962 ";
-                fout << " },\n";
-                // vcol
-                fout << "    { ";
-                fout << "\"buffer\" : " << 2+vmi*4 << ", ";
-                fout << "\"byteOffset\" : 0, ";
-                fout << "\"byteLength\" : " << this->vm[vmi]->vcol_bytes() << ", ";
-                fout << "\"target\" : 34962 ";
-                fout << " },\n";
-                // vnorm
-                fout << "    { ";
-                fout << "\"buffer\" : " << 3+vmi*4 << ", ";
-                fout << "\"byteOffset\" : 0, ";
-                fout << "\"byteLength\" : " << this->vm[vmi]->vnorm_bytes() << ", ";
-                fout << "\"target\" : 34962 ";
-                fout << " }";
-                fout << (vmi < this->vm.size()-1 ? ",\n" : "\n");
-            }
+
+            fout << "    { ";
+            fout << "\"buffer\" : " << 0 << ", ";
+            fout << "\"byteOffset\" : 0, ";
+            fout << "\"byteLength\" : " << bytes_vvecvecs (omm_positions) << ", ";
+            fout << "\"target\" : 34962, ";
+            fout << "\"comment\" : \"positions\" ";
+            fout << " },\n";
+
+            fout << "    { ";
+            fout << "\"buffer\" : " << 1 << ", ";
+            fout << "\"byteOffset\" : 0, ";
+            fout << "\"byteLength\" : " << bytes_vvecvecs (omm_orientations) << ", ";
+            fout << "\"target\" : 34962, ";
+            fout << "\"comment\" : \"orientations\" ";
+            fout << " },\n";
+
+            fout << "    { ";
+            fout << "\"buffer\" : " << 2 << ", ";
+            fout << "\"byteOffset\" : 0, ";
+            fout << "\"byteLength\" : " << bytes_vvecfloats (omm_focal_offsets) << ", ";
+            fout << "\"target\" : 34962, ";
+            fout << "\"comment\" : \"focal_offsets\" ";
+            fout << " },\n";
+
+            fout << "    { ";
+            fout << "\"buffer\" : " << 3 << ", ";
+            fout << "\"byteOffset\" : 0, ";
+            fout << "\"byteLength\" : " << bytes_vvecfloats (omm_acceptance_angles) << ", ";
+            fout << "\"target\" : 34962, ";
+            fout << "\"comment\" : \"acceptance_angles\" ";
+            fout << " },\n";
+
+            fout << "    { ";
+            fout << "\"buffer\" : " << 4 << ", ";
+            fout << "\"byteOffset\" : 0, ";
+            fout << "\"byteLength\" : " << bytes_vvecfloats (omm_diameters) << ", ";
+            fout << "\"target\" : 34962, ";
+            fout << "\"comment\" : \"diameters\" ";
+            fout << " }\n";
+
             fout << "  ],\n";
 
-            // glTF accessors
-            fout << "  \"accessors\" : [\n";
-            for (std::size_t vmi = 0u; vmi < this->vm.size(); ++vmi) {
-                this->vm[vmi]->computeVertexMaxMins();
-                // indices
-                fout << "    { ";
-                fout << "\"bufferView\" : " << vmi*4 << ", ";
-                fout << "\"byteOffset\" : 0, ";
-                // 5123 unsigned short, 5121 unsigned byte, 5125 unsigned int, 5126 float:
-                fout << "\"componentType\" : 5125, ";
-                fout << "\"type\" : \"SCALAR\", ";
-                fout << "\"count\" : " << this->vm[vmi]->indices_size();
-                fout << "},\n";
-                // vpos
-                fout << "    { ";
-                fout << "\"bufferView\" : " << 1+vmi*4 << ", ";
-                fout << "\"byteOffset\" : 0, ";
-                fout << "\"componentType\" : 5126, ";
-                fout << "\"type\" : \"VEC3\", ";
-                fout << "\"count\" : " << this->vm[vmi]->vpos_size()/3;
-                // vertex position requires max/min to be specified in the gltf format
-                fout << ", \"max\" : " << this->vm[vmi]->vpos_max() << ", ";
-                fout << "\"min\" : " << this->vm[vmi]->vpos_min();
-                fout << " },\n";
-                // vcol
-                fout << "    { ";
-                fout << "\"bufferView\" : " << 2+vmi*4 << ", ";
-                fout << "\"byteOffset\" : 0, ";
-                fout << "\"componentType\" : 5126, ";
-                fout << "\"type\" : \"VEC3\", ";
-                fout << "\"count\" : " << this->vm[vmi]->vcol_size()/3;
-                fout << "},\n";
-                // vnorm
-                fout << "    { ";
-                fout << "\"bufferView\" : " << 3+vmi*4 << ", ";
-                fout << "\"byteOffset\" : 0, ";
-                fout << "\"componentType\" : 5126, ";
-                fout << "\"type\" : \"VEC3\", ";
-                fout << "\"count\" : " << this->vm[vmi]->vnorm_size()/3;
-                fout << "}";
-                fout << (vmi < this->vm.size()-1 ? ",\n" : "\n");
-            }
-            fout << "  ],\n";
+            // glTF buffers
+            fout << "  \"buffers\" : [\n";
+
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (omm_positions) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecvecs (omm_positions) << "},\n";
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (omm_orientations) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecvecs (omm_orientations) << "},\n";
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecfloats (omm_focal_offsets) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecfloats (omm_focal_offsets) << "},\n";
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecfloats (omm_acceptance_angles) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecfloats (omm_acceptance_angles) << "},\n";
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecfloats (omm_diameters) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecfloats (omm_diameters) << "}\n";
+
+            fout << "  ]\n";
         }
-
-#endif
     };
 }

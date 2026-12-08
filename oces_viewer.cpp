@@ -215,11 +215,17 @@ int main (int argc, char** argv)
     std::unique_ptr<oces::csv_reader> oces_csv_reader;
     if (filename.find (".csv") != std::string::npos) {
         oces_csv_reader = std::make_unique<oces::csv_reader> (filename, (a_hidemirror ? true : false));
-        if (oces_csv_reader->read_success == false) { return -1; }
+        if (oces_csv_reader->read_success == false) {
+            std::cerr << "oces::csv_reader::read_success = false. Failed to read glTF file " << filename << "\n";
+            return -1;
+        }
         p_oces_reader = oces_csv_reader.get();
     } else { // gltf
         oces_reader = std::make_unique<oces::reader> (filename, (a_hidemirror ? true : false));
-        if (oces_reader->read_success == false) { return -1; }
+        if (oces_reader->read_success == false) {
+            std::cerr << "oces::reader::read_success = false. Failed to read glTF file " << filename << "\n";
+            return -1;
+        }
         p_oces_reader = oces_reader.get();
     }
 
