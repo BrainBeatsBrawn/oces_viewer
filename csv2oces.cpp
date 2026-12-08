@@ -22,6 +22,7 @@ int main (int argc, char** argv)
     oces::csv_reader reader;
     reader.read (filename);
 
+    // Verify
     oces::write_csv_files (reader.eye, "./test");
 
     oces::writer wrt;
