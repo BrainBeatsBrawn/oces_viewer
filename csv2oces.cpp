@@ -5,7 +5,7 @@
 #include <iostream>
 #include <string>
 
-import oces.csv_reader;
+import oces.reader;
 import oces.csv_write; // write csv out for verification
 import oces.writer;
 
