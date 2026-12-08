@@ -73,6 +73,7 @@ target_sources(oces_viewer
 target_include_directories(oces_viewer AFTER PRIVATE
   ${HDF5_INCLUDE_DIR} ${OPENGL_INCLUDE_DIR} ${GLFW3_INCLUDE_DIR} ${FREETYPE_INCLUDE_DIRS}
   ${PROJECT_SOURCE_DIR}/extern
+  ${PROJECT_SOURCE_DIR}/extern/mathplot
 )
 target_link_libraries(oces_viewer OpenGL::GL Freetype::Freetype glfw glad ${HDF5_LIBRARIES} mplot_fontdata)
 
@@ -82,7 +83,10 @@ target_sources(oces2cray
   PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${PROJECT_SOURCE_DIR}
   FILES ${OCES_READER_MODULES} ${OCES_WRITER_MODULES}
 )
-target_include_directories(oces2cray AFTER PRIVATE ${HDF5_INCLUDE_DIR} ${PROJECT_SOURCE_DIR}/extern)
+target_include_directories(oces2cray AFTER PRIVATE
+  ${HDF5_INCLUDE_DIR}
+  ${PROJECT_SOURCE_DIR}/extern
+)
 target_link_libraries(oces2cray ${HDF5_LIBRARIES})
 
 # OCES format to CSV files
