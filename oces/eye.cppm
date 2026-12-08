@@ -568,13 +568,12 @@ export namespace oces
         // Generate the CSV in a format that the biologist would provide this information
         void output_csv_files (const std::string& filename_base)
         {
-#if 0 // debug
             if (this->have_ommatidia() == false) {
                 // No ommatidia, no files to output.
                 std::cerr << __func__ ": No ommatidia in this eye, returning\n";
                 return;
             }
-#endif
+
             bool have_rhab = this->have_rhabdomes();
 
             // Outputs several files, one for ommatidia, one for rhabdome/photoreceptor, one for eye/metadata
