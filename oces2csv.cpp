@@ -7,6 +7,7 @@
 #include <string>
 
 import oces.reader;
+import oces.csv_write;
 
 namespace local
 {
@@ -35,7 +36,7 @@ int main (int argc, char** argv)
     std::string filebase = filename;
     local::stripFileSuffix (filebase);
 
-    oces_reader.eye.output_csv_files (filebase);
+    oces::write_csv_files (oces_reader.eye, filebase);
     std::cout << "Wrote CSV files using file basename " << filebase << std::endl;
 
     return 0;

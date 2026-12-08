@@ -80,7 +80,7 @@ target_link_libraries(oces_viewer OpenGL::GL Freetype::Freetype glfw glad ${HDF5
 add_executable(oces2cray oces2cray.cpp)
 target_sources(oces2cray
   PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${PROJECT_SOURCE_DIR}
-  FILES ${OCES_READER_MODULES}
+  FILES ${OCES_READER_MODULES} ${OCES_WRITER_MODULES}
 )
 target_link_libraries(oces2cray ${HDF5_LIBRARIES})
 
@@ -88,7 +88,7 @@ target_link_libraries(oces2cray ${HDF5_LIBRARIES})
 add_executable(oces2csv oces2csv.cpp)
 target_sources(oces2csv
   PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${PROJECT_SOURCE_DIR}
-  FILES ${OCES_READER_MODULES}
+  FILES ${OCES_READER_MODULES} ${OCES_WRITER_MODULES}
 )
 target_link_libraries(oces2csv ${HDF5_LIBRARIES})
 
