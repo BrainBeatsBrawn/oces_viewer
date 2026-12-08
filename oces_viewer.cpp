@@ -209,17 +209,26 @@ int main (int argc, char** argv)
         return -1;
     }
 
-    // Read
-    oces::reader oces_reader (filename, (a_hidemirror ? true : false));
-    if (oces_reader.read_success == false) { return -1; }
-    oces::reader_base* p_oces_reader = &oces_reader;
+    // Read glTF (or CSV)
+    oces::reader_base* p_oces_reader = nullptr;
+    std::unique_ptr<oces::reader> oces_reader;
+    std::unique_ptr<oces::csv_reader> oces_csv_reader;
+    if (filename.find (".csv") != std::string::npos) {
+        oces_csv_reader = std::make_unique<oces::csv_reader> (filename, (a_hidemirror ? true : false));
+        if (oces_csv_reader->read_success == false) { return -1; }
+        p_oces_reader = oces_csv_reader.get();
+    } else { // gltf
+        oces_reader = std::make_unique<oces::reader> (filename, (a_hidemirror ? true : false));
+        if (oces_reader->read_success == false) { return -1; }
+        p_oces_reader = oces_reader.get();
+    }
 
     // if user gave -6 option, then convert to hexagonal equivalent
     if (a_hexy) {
-        oces_reader.setup_hexeye();
-        std::cout << "Created hex-equivalent eye with " << oces_reader.heye.hg.num()
+        p_oces_reader->setup_hexeye();
+        std::cout << "Created hex-equivalent eye with " << p_oces_reader->heye.hg.num()
                   << " hexagonal elements ('hexy ommatidia')\n";
-        std::cout << "and " << oces_reader.heye.hg_mirr.num()
+        std::cout << "and " << p_oces_reader->heye.hg_mirr.num()
                   << " mirror hexy ommatidia\n";
     }
 

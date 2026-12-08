@@ -65,8 +65,7 @@ export namespace oces
         // Set true after the file has been read
         bool read_success = false;
 
-        reader_base() {}
-        ~reader_base() {}
+        virtual ~reader_base() {}
 
         void read (const std::string& _filename, const bool quiet)
         {
@@ -130,7 +129,6 @@ export namespace oces
             this->read_impl();
             this->postprocess();
         }
-        ~reader(){}
 
     private:
         void read_impl (const bool quiet = true)
@@ -557,7 +555,6 @@ export namespace oces
         std::string filename_oces;
 
         csv_reader() {}
-
         csv_reader (const std::string& _filename, const bool& _ignore_mirrors = false)
         {
             this->filename = _filename;
@@ -618,6 +615,10 @@ export namespace oces
             this->read_ommatidia_csv();
             if (std::filesystem::is_regular_file (this->filestatus_rhabdomes)) {
                 this->read_rhabdomes_csv();
+            }
+            // Act on mirror planes and add to position arrays
+            if (!this->eye.mirrorplanes.empty() && !this->ignore_mirrors) {
+                this->eye.construct_mirror_eye();
             }
             this->read_success = true;
         }
