@@ -52,7 +52,7 @@ export namespace oces
     // This struct matches the layout of mplot::meshgroup
     struct meshgroup
     {
-        std::string name;
+        std::string name = {};
         sm::mat<float, 4> transform = sm::mat<float, 4>::identity();
         sm::vvec<uint32_t> indices;
         sm::vvec<sm::vec<float>> positions;
@@ -61,6 +61,8 @@ export namespace oces
         sm::interval<sm::vec<float>> object_aabb;
         sm::interval<sm::vec<float>> world_aabb;
         std::array<float, 3> single_colour = {0};
+
+        bool empty() const { return this->indices.empty(); }
     };
 
     // Is the property measured, estimated, derived from measurements? This should be part of OCES.
@@ -177,6 +179,9 @@ export namespace oces
     // head mesh and mirrors). It contains all the information required to re-generate the gltf
     struct eye
     {
+        std::string name = {};    // e.g. sample1
+        std::string species = {}; // e.g. Catalyphis velox
+
         // A compound eye consists of many ommatidia
         std::vector<ommatidium> ommatidia = {};
 

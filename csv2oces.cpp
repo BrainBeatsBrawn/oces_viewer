@@ -26,5 +26,6 @@ int main (int argc, char** argv)
     oces::write_csv_files (reader.eye, "./test");
 
     oces::writer wrt;
-    wrt.write_gltf (*(reader.get_eye()), reader.filename_oces);
+    //wrt.write_gltf (*(reader.get_eye()), reader.filename_oces);
+    wrt.write_gltf (*(reader.get_eye()), "./test.gltf");
 }
