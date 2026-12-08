@@ -29,6 +29,7 @@ macro(setup_module_variables_for_oces_viewer oces_directory maths_directory math
     ${oces_directory}/oces/eye.cppm
     ${oces_directory}/oces/hexeye.cppm
     ${oces_directory}/oces/reader.cppm
+    ${oces_directory}/oces/csv_reader.cppm
   )
   list(REMOVE_DUPLICATES OCES_READER_MODULES)
 

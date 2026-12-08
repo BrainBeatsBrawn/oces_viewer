@@ -5,6 +5,7 @@
 #include <iostream>
 #include <string>
 
+import oces.csv_reader;
 import oces.writer;
 
 int main (int argc, char** argv)
@@ -48,14 +49,14 @@ int main (int argc, char** argv)
         filename_rhabdomes = filename3;
     }
 
-    std::string filename_oces = filename_eye;
-    filename_oces.erase (filename_eye.size() - 8);
+    //std::string filename_oces = filename_eye;
+    //filename_oces.erase (filename_eye.size() - 8);
 
-    oces::eye e;
-    e.read_eye_csv (filename_eye);
-    e.read_ommatidia_csv (filename_ommatidia);
-    if (filename_rhabdomes.empty() == false) { e.read_rhabdomes_csv (filename_rhabdomes); }
+    oces::csv_reader reader;
+    reader.read (filename_eye);
+    //e.read_ommatidia_csv (filename_ommatidia);
+    //if (filename_rhabdomes.empty() == false) { e.read_rhabdomes_csv (filename_rhabdomes); }
 
     oces::writer wrt;
-    wrt.write_gltf (e, filename_oces);
+    wrt.write_gltf (*(reader.get_eye()), reader.filename_oces);
 }

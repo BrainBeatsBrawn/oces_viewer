@@ -96,6 +96,6 @@ target_link_libraries(oces2csv ${HDF5_LIBRARIES})
 add_executable(csv2oces csv2oces.cpp)
 target_sources(csv2oces
   PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${PROJECT_SOURCE_DIR}
-  FILES ${OCES_WRITER_MODULES}
+  FILES ${OCES_READER_MODULES} ${OCES_WRITER_MODULES}
 )
 target_link_libraries(csv2oces ${HDF5_LIBRARIES})

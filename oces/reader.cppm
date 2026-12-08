@@ -53,16 +53,6 @@ export namespace oces
         // Set true if this->eye has been replaced with the hex equivalent eye (via setup_hexeye())
         bool eye_is_hex = false;
 
-        // Get a pointer to the main eye
-        oces::eye* get_eye()
-        {
-            if (this->eye_is_hex == true) {
-                return &this->heye.eye;
-            } else {
-                return &this->eye;
-            }
-        }
-
         // set true to ignore any mirrors while reading
         bool ignore_mirrors = false;
 
@@ -86,8 +76,15 @@ export namespace oces
             this->postprocess();
         }
 
-        // Stats etc to be computed after reading
-        void postprocess() { this->eye.postprocess(); }
+        // Get a pointer to the main eye
+        oces::eye* get_eye()
+        {
+            if (this->eye_is_hex == true) {
+                return &this->heye.eye;
+            } else {
+                return &this->eye;
+            }
+        }
 
         // After reading the eye, you can call this to set up the hexeye
         void setup_hexeye (const float iod_mult = 1.0f)
@@ -106,6 +103,10 @@ export namespace oces
 
             this->eye_is_hex = true;
         }
+
+    private:
+        // Stats etc to be computed after reading
+        void postprocess() { this->eye.postprocess(); }
 
         void read (const bool quiet = false)
         {
