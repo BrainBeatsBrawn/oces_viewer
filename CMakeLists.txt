@@ -24,13 +24,6 @@ endif()
 
 set(MPLOT_SOURCE_DIR "${PROJECT_SOURCE_DIR}/extern/mathplot" CACHE PATH "The path to sebsjames/mathplot")
 
-# For viewer programs that use mathplot, we have to compile libglad and libmathplot_fonts
-add_library(glad STATIC ${MPLOT_SOURCE_DIR}/mplot/glad/gl.c)
-target_include_directories(glad AFTER PRIVATE ${MPLOT_SOURCE_DIR})
-
-add_library(mplot_fontdata STATIC ${MPLOT_SOURCE_DIR}/mplot/VisualFaceAsm.cpp)
-target_include_directories(mplot_fontdata AFTER PRIVATE ${MPLOT_SOURCE_DIR})
-
 # Include maths module defs
 include(${PROJECT_SOURCE_DIR}/extern/maths/cmake/module_definitions.cmake)
 setup_module_variables_for_maths (${PROJECT_SOURCE_DIR}/extern/maths)
@@ -41,8 +34,15 @@ setup_module_variables_for_mathplot (${PROJECT_SOURCE_DIR}/extern/mathplot ${PRO
 include(${PROJECT_SOURCE_DIR}/cmake/module_definitions.cmake)
 setup_module_variables_for_oces_viewer (${PROJECT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/extern/maths ${PROJECT_SOURCE_DIR}/extern/maths_hdf)
 
+# NO version of GCC is currently compiling oces_viewer
 if(NOT (CMAKE_CXX_COMPILER_ID MATCHES GNU))
-  # NO version of GCC is currently compiling oces_viewer
+  # For viewer programs that use mathplot, we have to compile libglad and libmathplot_fonts
+  add_library(glad STATIC ${MPLOT_SOURCE_DIR}/mplot/glad/gl.c)
+  target_include_directories(glad AFTER PRIVATE ${MPLOT_SOURCE_DIR})
+
+  add_library(mplot_fontdata STATIC ${MPLOT_SOURCE_DIR}/mplot/VisualFaceAsm.cpp)
+  target_include_directories(mplot_fontdata AFTER PRIVATE ${MPLOT_SOURCE_DIR})
+
   set(OCES_VM_MODULES
     ${MPLOT_SOURCE_DIR}/mplot/SphereVisual.cppm
     ${MPLOT_SOURCE_DIR}/mplot/ColourBarVisual.cppm
