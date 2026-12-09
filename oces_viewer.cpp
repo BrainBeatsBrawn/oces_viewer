@@ -212,9 +212,9 @@ int main (int argc, char** argv)
     // Read glTF (or CSV)
     oces::reader_base* p_oces_reader = nullptr;
     std::unique_ptr<oces::reader> oces_reader;
-    std::unique_ptr<oces::csv_reader> oces_csv_reader;
+    std::unique_ptr<oces::csv::reader> oces_csv_reader;
     if (filename.find (".csv") != std::string::npos) {
-        oces_csv_reader = std::make_unique<oces::csv_reader> (filename, (a_hidemirror ? true : false));
+        oces_csv_reader = std::make_unique<oces::csv::reader> (filename, (a_hidemirror ? true : false));
         if (oces_csv_reader->read_success == false) {
             std::cerr << "oces::csv_reader::read_success = false. Failed to read glTF file " << filename << "\n";
             return -1;

@@ -38,7 +38,7 @@ int main (int argc, char** argv)
     local::stripFileSuffix (filebase);
 
     std::string fileeye = filebase + ".eye";
-    oces::writer::csv::write_compound_ray (oces_reader.eye, fileeye);
+    oces::csv::write_compound_ray (oces_reader.eye, fileeye);
     std::cout << "Wrote eye file " << fileeye << std::endl;
 
     if (argc > 2) {

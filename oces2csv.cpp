@@ -36,7 +36,7 @@ int main (int argc, char** argv)
     std::string filebase = filename;
     local::stripFileSuffix (filebase);
 
-    oces::writer::csv::write (oces_reader.eye, filebase);
+    oces::csv::write (oces_reader.eye, filebase);
     std::cout << "Wrote CSV files using file basename " << filebase << std::endl;
 
     return 0;

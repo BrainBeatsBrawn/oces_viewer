@@ -18,12 +18,12 @@ int main (int argc, char** argv)
 
     std::string filename (argv[1]);
 
-    oces::csv_reader reader;
+    oces::csv::reader reader;
     reader.read (filename);
 
     // Verify
-    oces::writer::csv::write (reader.eye, "./test");
+    oces::csv::write (reader.eye, "./test");
 
     //wrt.write_gltf (*(reader.get_eye()), reader.filename_oces);
-    oces::writer::gltf::write (*(reader.get_eye()), "./test.gltf");
+    oces::write (*(reader.get_eye()), "./test.gltf");
 }
