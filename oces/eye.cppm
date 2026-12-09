@@ -54,7 +54,7 @@ export namespace oces
     {
         std::string name = {};
         sm::mat<float, 4> transform = sm::mat<float, 4>::identity();
-        sm::vvec<uint32_t> indices;
+        sm::vvec<std::uint32_t> indices;
         sm::vvec<sm::vec<float>> positions;
         sm::vvec<sm::vec<float>> normals;
         sm::vvec<sm::vec<float>> colours;

@@ -39,5 +39,10 @@ int main (int argc, char** argv)
     oces::csv::write (oces_reader.eye, filebase);
     std::cout << "Wrote CSV files using file basename " << filebase << std::endl;
 
+    if (oces_reader.eye.head_mesh.empty() == false) {
+        oces::gltf::write_head (oces_reader.eye, filebase + "_head.gltf");
+        std::cout << "Wrote head glTF file " << filebase + "_head.gltf" << std::endl;
+    }
+
     return 0;
 }

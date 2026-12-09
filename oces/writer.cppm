@@ -51,7 +51,7 @@ namespace oces
             std::string omm_filename = filename_base + "_ommatidia.csv";
             std::string rhab_filename = filename_base + "_rhabdomes.csv";
             std::string eye_filename = filename_base + "_eye.csv";
-            // std::string head_filename = filename_base + "_head.csv"; // head, too?
+            std::string head_filename = filename_base + "_head.csv"; // head mesh
 
             // The per-eye metadata CSV is in col format
             std::ofstream fout_eye (eye_filename.c_str(), std::ios::out | std::ios::trunc);
@@ -138,12 +138,18 @@ namespace oces
         std::uint8_t bytes[sizeof(float)];
     };
 
+    union uint32_bytes
+    {
+        std::uint32_t u;
+        std::uint8_t bytes[sizeof(std::uint32_t)];
+    };
+
     //! Output the asset section of glTF
-    void gltf_asset (std::ofstream& fout)
+    void gltf_asset (std::ofstream& fout, const char* calling_fn)
     {
         fout << "  \"asset\" : {\n"
              << "    \"generator\" : \"https://github.com/BrainBeatsBrawn/oces_viewer [version "
-             << oces::version_string() << "]: oces::writer::write_gltf()\",\n"
+             << oces::version_string() << "], module oces.writer, function " << calling_fn << "\",\n"
              << "    \"version\" : \"2.0\"\n" // This version is the *glTF* version.
              << "  },\n";
     }
@@ -309,6 +315,22 @@ namespace oces
     }
     std::size_t bytes_vvecfloats (const sm::vvec<float>& voff) { return (sizeof(float) * voff.size()); }
 
+    std::string base64_vvecuints (const sm::vvec<std::uint32_t>& vofu)
+    {
+        std::vector<std::uint8_t> _bytes ((vofu.size() * 4), 0); // 4 bytes per uint32_t
+        std::size_t b = 0u;
+        uint32_bytes ub;
+        for (auto i : vofu) {
+            ub.u = i;
+            _bytes[b++] = ub.bytes[0];
+            _bytes[b++] = ub.bytes[1];
+            _bytes[b++] = ub.bytes[2];
+            _bytes[b++] = ub.bytes[3];
+        }
+        return sm::base64::encode (_bytes);
+    }
+    std::size_t bytes_vvecuints (const sm::vvec<std::uint32_t>& vofu) { return (sizeof(std::uint32_t) * vofu.size()); }
+
     // Output the buffers, bufferviews and accessors sections of glTF
     void gltf_buffers (const oces::eye& e, std::ofstream& fout)
     {
@@ -336,107 +358,107 @@ namespace oces
         // glTF accessors
         fout << "  \"accessors\" : [\n";
 
-        fout << "    { ";
-        fout << "\"bufferView\" : " << 0 << ", ";
-        fout << "\"$comment\" : \"ommatidial lens positions\",\n";
-        fout << "      \"byteOffset\" : 0, ";
-        fout << "\"componentType\" : 5126, ";
-        fout << "\"type\" : \"VEC3\", ";
-        fout << "\"count\" : " << omm_positions.size();
+        fout << "    { "
+             << "\"bufferView\" : " << 0 << ", "
+             << "\"$comment\" : \"ommatidial lens positions\",\n"
+             << "      \"byteOffset\" : 0, "
+             << "\"componentType\" : 5126, "
+             << "\"type\" : \"VEC3\", "
+             << "\"count\" : " << omm_positions.size();
         // vertex position requires max/min to be specified in the gltf format. Not certain it's required for this buffer
         auto omm_positions_range = omm_positions.range();
-        fout << ",\n      \"max\" : " << omm_positions_range.max.str_mat() << ", ";
-        fout << "\"min\" : " << omm_positions_range.min.str_mat();
-        fout << " },\n";
+        fout << ",\n      \"max\" : " << omm_positions_range.max.str_mat() << ", "
+             << "\"min\" : " << omm_positions_range.min.str_mat()
+             << " },\n";
 
-        fout << "    { ";
-        fout << "\"bufferView\" : " << 1 << ", ";
-        fout << "\"$comment\" : \"ommatidial lens orientations\",\n";
-        fout << "      \"byteOffset\" : 0, ";
-        fout << "\"componentType\" : 5126, ";
-        fout << "\"type\" : \"VEC3\", ";
-        fout << "\"count\" : " << omm_orientations.size();
+        fout << "    { "
+             << "\"bufferView\" : " << 1 << ", "
+             << "\"$comment\" : \"ommatidial lens orientations\",\n"
+             << "      \"byteOffset\" : 0, "
+             << "\"componentType\" : 5126, "
+             << "\"type\" : \"VEC3\", "
+             << "\"count\" : " << omm_orientations.size();
         auto omm_orientations_range = omm_orientations.range();
-        fout << ",\n      \"max\" : " << omm_orientations_range.max.str_mat() << ", ";
-        fout << "\"min\" : " << omm_orientations_range.min.str_mat();
-        fout << " },\n";
+        fout << ",\n      \"max\" : " << omm_orientations_range.max.str_mat() << ", "
+             << "\"min\" : " << omm_orientations_range.min.str_mat()
+             << " },\n";
 
-        fout << "    { ";
-        fout << "\"bufferView\" : " << 2 << ", ";
-        fout << "\"$comment\" : \"ommatidial focal offsets\",\n";
-        fout << "      \"byteOffset\" : 0, ";
-        fout << "\"componentType\" : 5126, ";
-        fout << "\"type\" : \"SCALAR\", ";
-        fout << "\"count\" : " << omm_focal_offsets.size();
-        fout << " },\n";
+        fout << "    { "
+             << "\"bufferView\" : " << 2 << ", "
+             << "\"$comment\" : \"ommatidial focal offsets\",\n"
+             << "      \"byteOffset\" : 0, "
+             << "\"componentType\" : 5126, "
+             << "\"type\" : \"SCALAR\", "
+             << "\"count\" : " << omm_focal_offsets.size()
+             << " },\n";
 
-        fout << "    { ";
-        fout << "\"bufferView\" : " << 3 << ", ";
-        fout << "\"$comment\" : \"ommatidial acceptance angles\",\n";
-        fout << "      \"byteOffset\" : 0, ";
-        fout << "\"componentType\" : 5126, ";
-        fout << "\"type\" : \"SCALAR\", ";
-        fout << "\"count\" : " << omm_acceptance_angles.size();
-        fout << " },\n";
+        fout << "    { "
+             << "\"bufferView\" : " << 3 << ", "
+             << "\"$comment\" : \"ommatidial acceptance angles\",\n"
+             << "      \"byteOffset\" : 0, "
+             << "\"componentType\" : 5126, "
+             << "\"type\" : \"SCALAR\", "
+             << "\"count\" : " << omm_acceptance_angles.size()
+             << " },\n";
 
-        fout << "    { ";
-        fout << "\"bufferView\" : " << 4 << ", ";
-        fout << "\"$comment\" : \"ommatidial lens diameters\",\n";
-        fout << "      \"byteOffset\" : 0, ";
-        fout << "\"componentType\" : 5126, ";
-        fout << "\"type\" : \"SCALAR\", ";
-        fout << "\"count\" : " << omm_diameters.size();
-        fout << " }\n";
+        fout << "    { "
+             << "\"bufferView\" : " << 4 << ", "
+             << "\"$comment\" : \"ommatidial lens diameters\",\n"
+             << "      \"byteOffset\" : 0, "
+             << "\"componentType\" : 5126, "
+             << "\"type\" : \"SCALAR\", "
+             << "\"count\" : " << omm_diameters.size()
+             << " }\n";
 
         fout << "  ],\n";
 
         // glTF bufferViews
         fout << "  \"bufferViews\" : [\n";
 
-        fout << "    { ";
-        fout << "\"buffer\" : " << 0 << ", ";
-        fout << "\"$comment\" : \"ommatidial lens positions\",\n";
-        fout << "      \"byteOffset\" : 0, ";
-        fout << "\"byteLength\" : " << bytes_vvecvecs (omm_positions) << ", ";
-        fout << "\"target\" : 34962, ";
-        fout << "\"comment\" : \"positions\" ";
-        fout << " },\n";
+        fout << "    { "
+             << "\"buffer\" : " << 0 << ", "
+             << "\"$comment\" : \"ommatidial lens positions\",\n"
+             << "      \"byteOffset\" : 0, "
+             << "\"byteLength\" : " << bytes_vvecvecs (omm_positions) << ", "
+             << "\"target\" : 34962, "
+             << "\"comment\" : \"positions\" "
+             << " },\n";
 
-        fout << "    { ";
-        fout << "\"buffer\" : " << 1 << ", ";
-        fout << "\"$comment\" : \"ommatidial lens orientations\",\n";
-        fout << "      \"byteOffset\" : 0, ";
-        fout << "\"byteLength\" : " << bytes_vvecvecs (omm_orientations) << ", ";
-        fout << "\"target\" : 34962, ";
-        fout << "\"comment\" : \"orientations\" ";
-        fout << " },\n";
+        fout << "    { "
+             << "\"buffer\" : " << 1 << ", "
+             << "\"$comment\" : \"ommatidial lens orientations\",\n"
+             << "      \"byteOffset\" : 0, "
+             << "\"byteLength\" : " << bytes_vvecvecs (omm_orientations) << ", "
+             << "\"target\" : 34962, "
+             << "\"comment\" : \"orientations\" "
+             << " },\n";
 
-        fout << "    { ";
-        fout << "\"buffer\" : " << 2 << ", ";
-        fout << "\"$comment\" : \"ommatidial focal offsets\",\n";
-        fout << "      \"byteOffset\" : 0, ";
-        fout << "\"byteLength\" : " << bytes_vvecfloats (omm_focal_offsets) << ", ";
-        fout << "\"target\" : 34962, ";
-        fout << "\"comment\" : \"focal_offsets\" ";
-        fout << " },\n";
+        fout << "    { "
+             << "\"buffer\" : " << 2 << ", "
+             << "\"$comment\" : \"ommatidial focal offsets\",\n"
+             << "      \"byteOffset\" : 0, "
+             << "\"byteLength\" : " << bytes_vvecfloats (omm_focal_offsets) << ", "
+             << "\"target\" : 34962, "
+             << "\"comment\" : \"focal_offsets\" "
+             << " },\n";
 
-        fout << "    { ";
-        fout << "\"buffer\" : " << 3 << ", ";
-        fout << "\"$comment\" : \"ommatidial acceptance angles\",\n";
-        fout << "      \"byteOffset\" : 0, ";
-        fout << "\"byteLength\" : " << bytes_vvecfloats (omm_acceptance_angles) << ", ";
-        fout << "\"target\" : 34962, ";
-        fout << "\"comment\" : \"acceptance_angles\" ";
-        fout << " },\n";
+        fout << "    { "
+             << "\"buffer\" : " << 3 << ", "
+             << "\"$comment\" : \"ommatidial acceptance angles\",\n"
+             << "      \"byteOffset\" : 0, "
+             << "\"byteLength\" : " << bytes_vvecfloats (omm_acceptance_angles) << ", "
+             << "\"target\" : 34962, "
+             << "\"comment\" : \"acceptance_angles\" "
+             << " },\n";
 
-        fout << "    { ";
-        fout << "\"buffer\" : " << 4 << ", ";
-        fout << "\"$comment\" : \"ommatidial lens diameters\",\n";
-        fout << "      \"byteOffset\" : 0, ";
-        fout << "\"byteLength\" : " << bytes_vvecfloats (omm_diameters) << ", ";
-        fout << "\"target\" : 34962, ";
-        fout << "\"comment\" : \"diameters\" ";
-        fout << " }\n";
+        fout << "    { "
+             << "\"buffer\" : " << 4 << ", "
+             << "\"$comment\" : \"ommatidial lens diameters\",\n"
+             << "      \"byteOffset\" : 0, "
+             << "\"byteLength\" : " << bytes_vvecfloats (omm_diameters) << ", "
+             << "\"target\" : 34962, "
+             << "\"comment\" : \"diameters\" "
+             << " }\n";
 
         fout << "  ],\n";
 
@@ -457,6 +479,7 @@ namespace oces
         fout << "  ]\n";
     }
 
+
     // Write out gltf
     export void write (const oces::eye& e, const std::string& filename)
     {
@@ -471,12 +494,12 @@ namespace oces
         std::ofstream fout;
         fout.open (filename, std::ios::out|std::ios::trunc);
         if (!fout.is_open()) {
-            throw std::runtime_error ("oces::write_gltf(): Failed to open file for writing");
+            throw std::runtime_error ("oces::write(): Failed to open file for writing");
         }
         // Output the various sections of the gltf file
         fout << "{\n"; // JSON start
 
-        gltf_asset (fout);
+        gltf_asset (fout, __func__);
         gltf_scenes (fout);
         gltf_nodes (e, fout);
         gltf_materials (fout);
@@ -485,5 +508,154 @@ namespace oces
         gltf_buffers (e, fout);
 
         fout << "}\n"; // JSON end
+    }
+
+    namespace gltf
+    {
+        // Write out a gltf file for a meshgroup
+        export void write_meshgroup (const oces::meshgroup& mg, const std::string& filename)
+        {
+            std::ofstream fout;
+            fout.open (filename, std::ios::out|std::ios::trunc);
+            if (!fout.is_open()) {
+                throw std::runtime_error ("oces::write_head(): Failed to open file for writing");
+            }
+
+            fout << "{\n"; // JSON start
+            gltf_asset (fout, __func__);
+            gltf_scenes (fout);
+
+            fout << "  \"nodes\" : [\n";
+            // Just one mesh
+            fout << "    { \"mesh\" : " << 0
+                 << ", \"translation\" : " << mg.transform.translation().str_mat()
+                 << ", \"scale\": " << mg.transform.scaling_vec().str_mat()
+                 << " }\n";
+            fout << "  ],\n";
+
+            // Default material is single sided, so make it double sided
+            fout << "  \"materials\" : [ { \"doubleSided\" : true } ],\n";
+
+            fout << "  \"meshes\" : [\n";
+            // Just one meshgroup
+            fout << "    { ";
+            if (!mg.name.empty()) {
+                fout << "\"name\" : \"" << mg.name << "\", ";
+            }
+            fout << "\"primitives\" : [ { \"attributes\" : { \"POSITION\" : " << 1
+                 << ", \"COLOR_0\" : " << 2
+                 << ", \"NORMAL\" : " << 3 << " }, \"indices\" : " << 0 << ", \"material\": 0 } ] }"
+                 << "\n";
+            fout << "  ],\n";
+
+            fout << "  \"accessors\" : [\n";
+
+            // indices
+            fout << "    { "
+                 << "\"bufferView\" : " << 0 << ", "
+                 << "\"byteOffset\" : 0, "
+            // 5123 unsigned short, 5121 unsigned byte, 5125 unsigned int, 5126 float:
+                 << "\"componentType\" : 5125, "
+                 << "\"type\" : \"SCALAR\", "
+                 << "\"count\" : " << mg.indices.size()
+                 << "},\n";
+            // vpos
+            fout << "    { "
+                 << "\"bufferView\" : " << 1 << ", "
+                 << "\"byteOffset\" : 0, "
+                 << "\"componentType\" : 5126, "
+                 << "\"type\" : \"VEC3\", "
+                 << "\"count\" : " << mg.positions.size();
+            // vertex position requires max/min to be specified in the gltf format
+            auto positions_range = mg.positions.range();
+            fout << ", \"max\" : " << positions_range.max.str_mat() << ", "
+                 << "\"min\" : " << positions_range.min.str_mat()
+                 << " },\n";
+            // vcol
+            fout << "    { "
+                 << "\"bufferView\" : " << 2 << ", "
+                 << "\"byteOffset\" : 0, "
+                 << "\"componentType\" : 5126, "
+                 << "\"type\" : \"VEC3\", "
+                 << "\"count\" : " << mg.colours.size()
+                 << "},\n";
+            // vnorm
+            fout << "    { "
+                 << "\"bufferView\" : " << 3 << ", "
+                 << "\"byteOffset\" : 0, "
+                 << "\"componentType\" : 5126, "
+                 << "\"type\" : \"VEC3\", "
+                 << "\"count\" : " << mg.normals.size()
+                 << "}"
+                 << "\n";
+
+            fout << "  ],\n";
+
+            fout << "  \"bufferViews\" : [\n";
+            // indices
+            fout << "    { "
+                 << "\"buffer\" : " << 0 << ", "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecuints (mg.indices) << ", "
+                 << "\"target\" : 34963 "
+                 << " },\n";
+            // vpos
+            fout << "    { "
+                 << "\"buffer\" : " << 1 << ", "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecvecs (mg.positions) << ", "
+                 << "\"target\" : 34962 "
+                 << " },\n";
+            // vcol
+            fout << "    { "
+                 << "\"buffer\" : " << 2 << ", "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecvecs (mg.colours) << ", "
+                 << "\"target\" : 34962 "
+                 << " },\n";
+            // vnorm
+            fout << "    { "
+                 << "\"buffer\" : " << 3 << ", "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecvecs (mg.normals) << ", "
+                 << "\"target\" : 34962 "
+                 << " }"
+                 << "\n";
+
+            fout << "  ],\n";
+
+            fout << "  \"buffers\" : [\n";
+            // indices
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecuints (mg.indices) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecuints (mg.indices) << "},\n";
+            // pos
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (mg.positions) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecvecs (mg.positions) << "},\n";
+            // col
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (mg.colours) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecvecs (mg.colours)<< "},\n";
+            // norm
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (mg.normals) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecvecs (mg.normals) << "}\n";
+
+            fout << "  ]\n"
+                 << "}\n"; // JSON end
+        }
+
+        // Write out gltf file with just the head
+        export void write_head (const oces::eye& e, const std::string& filename)
+        {
+            if (std::filesystem::is_regular_file (filename)) {
+                std::cerr << filename << " exists already, not overwriting it\n";
+                return;
+            }
+
+            oces::meshgroup mg = e.head_mesh;
+            if (mg.colours.size() == 0) {
+                mg.colours.resize (mg.positions.size(), sm::vec<float>{ 0.2f, 0.2f, 0.2f });
+            }
+
+            write_meshgroup (mg, filename);
+        }
     }
 }
