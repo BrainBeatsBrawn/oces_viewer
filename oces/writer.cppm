@@ -51,7 +51,7 @@ namespace oces
             std::string omm_filename = filename_base + "_ommatidia.csv";
             std::string rhab_filename = filename_base + "_rhabdomes.csv";
             std::string eye_filename = filename_base + "_eye.csv";
-            // std::string head_filename = filename_base + "_head.csv"; // head, too?
+            std::string head_filename = filename_base + "_head.csv"; // head mesh
 
             // The per-eye metadata CSV is in col format
             std::ofstream fout_eye (eye_filename.c_str(), std::ios::out | std::ios::trunc);
@@ -457,6 +457,186 @@ namespace oces
         fout << "  ]\n";
     }
 
+///////////////////////
+
+    void gltf_meshgroup (const oces::meshgroup& mg, std::ofstream& fout)
+    {
+        fout << "  \"nodes\" : [\n";
+        fout << "    {\n"
+             << "      \"mesh\":0,\n"
+             << "      \"name\":\"" << mg.name << "\",\n"
+             << "      \"children\":[1]\n" // really?
+             << "    },\n"
+             << "  ],\n";
+
+        // A minimal materials section of glTF
+        fout << "  \"materials\" : [ { \"doubleSided\" : true } ],\n";
+
+        // glTF meshes
+        fout << "  \"meshes\" : [\n"
+             << "  {\n"
+             << "    \"name\" : \"head-mask-mesh\",\n"
+             << "    \"primitives\" : [\n"
+             << "    {\n"
+             << "      \"attributes\" : {\n"
+             << "        \"POSITION\" : 0,\n"
+             << "        \"NORMAL\" : 1,\n"
+             << "        \"TEXCOORD_0\" : 2\n"
+             << "      }\n"
+             << "      \"indices\" : 3\n" // 3 or whatever. Figure out
+             << "      \"material\" : 0\n"
+             << "    }\n"
+             << "    ]\n"
+             << "  }\n"
+             << "  ],\n";
+
+        // Output the buffers, bufferviews and accessors sections of glTF
+
+        // Our buffers are:
+        // Stuff from the meshgroup
+
+        std::uint32_t sz = e.ommatidia.size();
+        if (!e.mirrorplanes.empty()) { sz /= 2; }
+
+        // Rearrange the memory from the oces::eye
+        sm::vvec<sm::vec<float, 3>> omm_positions (sz);
+        sm::vvec<sm::vec<float, 3>> omm_orientations (sz);
+        sm::vvec<float> omm_focal_offsets (sz);
+        sm::vvec<float> omm_acceptance_angles (sz);
+        sm::vvec<float> omm_diameters (sz);
+
+        for (std::uint32_t i = 0; i < sz; ++i) {
+            omm_positions[i] = e.ommatidia[i].position;
+            omm_orientations[i] = e.ommatidia[i].orientation;
+            omm_focal_offsets[i] = e.ommatidia[i].focal_offset;
+            omm_acceptance_angles[i] = e.ommatidia[i].acceptance_angle;
+            omm_diameters[i] = e.ommatidia[i].diameter;
+        }
+
+        // glTF accessors
+        fout << "  \"accessors\" : [\n";
+
+        fout << "    { ";
+        fout << "\"bufferView\" : " << 0 << ", ";
+        fout << "\"$comment\" : \"ommatidial lens positions\",\n";
+        fout << "      \"byteOffset\" : 0, ";
+        fout << "\"componentType\" : 5126, ";
+        fout << "\"type\" : \"VEC3\", ";
+        fout << "\"count\" : " << omm_positions.size();
+        // vertex position requires max/min to be specified in the gltf format. Not certain it's required for this buffer
+        auto omm_positions_range = omm_positions.range();
+        fout << ",\n      \"max\" : " << omm_positions_range.max.str_mat() << ", ";
+        fout << "\"min\" : " << omm_positions_range.min.str_mat();
+        fout << " },\n";
+
+        fout << "    { ";
+        fout << "\"bufferView\" : " << 1 << ", ";
+        fout << "\"$comment\" : \"ommatidial lens orientations\",\n";
+        fout << "      \"byteOffset\" : 0, ";
+        fout << "\"componentType\" : 5126, ";
+        fout << "\"type\" : \"VEC3\", ";
+        fout << "\"count\" : " << omm_orientations.size();
+        auto omm_orientations_range = omm_orientations.range();
+        fout << ",\n      \"max\" : " << omm_orientations_range.max.str_mat() << ", ";
+        fout << "\"min\" : " << omm_orientations_range.min.str_mat();
+        fout << " },\n";
+
+        fout << "    { ";
+        fout << "\"bufferView\" : " << 2 << ", ";
+        fout << "\"$comment\" : \"ommatidial focal offsets\",\n";
+        fout << "      \"byteOffset\" : 0, ";
+        fout << "\"componentType\" : 5126, ";
+        fout << "\"type\" : \"SCALAR\", ";
+        fout << "\"count\" : " << omm_focal_offsets.size();
+        fout << " },\n";
+
+        fout << "    { ";
+        fout << "\"bufferView\" : " << 3 << ", ";
+        fout << "\"$comment\" : \"ommatidial acceptance angles\",\n";
+        fout << "      \"byteOffset\" : 0, ";
+        fout << "\"componentType\" : 5126, ";
+        fout << "\"type\" : \"SCALAR\", ";
+        fout << "\"count\" : " << omm_acceptance_angles.size();
+        fout << " },\n";
+
+        fout << "    { ";
+        fout << "\"bufferView\" : " << 4 << ", ";
+        fout << "\"$comment\" : \"ommatidial lens diameters\",\n";
+        fout << "      \"byteOffset\" : 0, ";
+        fout << "\"componentType\" : 5126, ";
+        fout << "\"type\" : \"SCALAR\", ";
+        fout << "\"count\" : " << omm_diameters.size();
+        fout << " }\n";
+
+        fout << "  ],\n";
+
+        // glTF bufferViews
+        fout << "  \"bufferViews\" : [\n";
+
+        fout << "    { ";
+        fout << "\"buffer\" : " << 0 << ", ";
+        fout << "\"$comment\" : \"ommatidial lens positions\",\n";
+        fout << "      \"byteOffset\" : 0, ";
+        fout << "\"byteLength\" : " << bytes_vvecvecs (omm_positions) << ", ";
+        fout << "\"target\" : 34962, ";
+        fout << "\"comment\" : \"positions\" ";
+        fout << " },\n";
+
+        fout << "    { ";
+        fout << "\"buffer\" : " << 1 << ", ";
+        fout << "\"$comment\" : \"ommatidial lens orientations\",\n";
+        fout << "      \"byteOffset\" : 0, ";
+        fout << "\"byteLength\" : " << bytes_vvecvecs (omm_orientations) << ", ";
+        fout << "\"target\" : 34962, ";
+        fout << "\"comment\" : \"orientations\" ";
+        fout << " },\n";
+
+        fout << "    { ";
+        fout << "\"buffer\" : " << 2 << ", ";
+        fout << "\"$comment\" : \"ommatidial focal offsets\",\n";
+        fout << "      \"byteOffset\" : 0, ";
+        fout << "\"byteLength\" : " << bytes_vvecfloats (omm_focal_offsets) << ", ";
+        fout << "\"target\" : 34962, ";
+        fout << "\"comment\" : \"focal_offsets\" ";
+        fout << " },\n";
+
+        fout << "    { ";
+        fout << "\"buffer\" : " << 3 << ", ";
+        fout << "\"$comment\" : \"ommatidial acceptance angles\",\n";
+        fout << "      \"byteOffset\" : 0, ";
+        fout << "\"byteLength\" : " << bytes_vvecfloats (omm_acceptance_angles) << ", ";
+        fout << "\"target\" : 34962, ";
+        fout << "\"comment\" : \"acceptance_angles\" ";
+        fout << " },\n";
+
+        fout << "    { ";
+        fout << "\"buffer\" : " << 4 << ", ";
+        fout << "\"$comment\" : \"ommatidial lens diameters\",\n";
+        fout << "      \"byteOffset\" : 0, ";
+        fout << "\"byteLength\" : " << bytes_vvecfloats (omm_diameters) << ", ";
+        fout << "\"target\" : 34962, ";
+        fout << "\"comment\" : \"diameters\" ";
+        fout << " }\n";
+
+        fout << "  ],\n";
+
+        // glTF buffers
+        fout << "  \"buffers\" : [\n";
+
+        fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (omm_positions) << "\", "
+             << "\"byteLength\" : " << bytes_vvecvecs (omm_positions) << "},\n";
+        fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (omm_orientations) << "\", "
+             << "\"byteLength\" : " << bytes_vvecvecs (omm_orientations) << "},\n";
+        fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecfloats (omm_focal_offsets) << "\", "
+             << "\"byteLength\" : " << bytes_vvecfloats (omm_focal_offsets) << "},\n";
+        fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecfloats (omm_acceptance_angles) << "\", "
+             << "\"byteLength\" : " << bytes_vvecfloats (omm_acceptance_angles) << "},\n";
+        fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecfloats (omm_diameters) << "\", "
+             << "\"byteLength\" : " << bytes_vvecfloats (omm_diameters) << "}\n";
+
+        fout << "  ]\n";
+    }
+
     // Write out gltf
     export void write (const oces::eye& e, const std::string& filename)
     {
@@ -471,7 +651,7 @@ namespace oces
         std::ofstream fout;
         fout.open (filename, std::ios::out|std::ios::trunc);
         if (!fout.is_open()) {
-            throw std::runtime_error ("oces::write_gltf(): Failed to open file for writing");
+            throw std::runtime_error ("oces::write(): Failed to open file for writing");
         }
         // Output the various sections of the gltf file
         fout << "{\n"; // JSON start
@@ -484,6 +664,30 @@ namespace oces
         gltf_oces_extension (e, fout);
         gltf_buffers (e, fout);
 
+        fout << "}\n"; // JSON end
+    }
+
+    // Write out gltf file with just the head
+    export void write_head (const oces::eye& e, const std::string& filename)
+    {
+        // Avoid overwriting:
+        if (std::filesystem::is_regular_file (filename)) {
+            std::cerr << filename << " exists already, not overwriting it\n";
+            return;
+        }
+
+        std::cout << "Writing head mesh to " << filename << std::endl;
+
+        std::ofstream fout;
+        fout.open (filename, std::ios::out|std::ios::trunc);
+        if (!fout.is_open()) {
+            throw std::runtime_error ("oces::write_head(): Failed to open file for writing");
+        }
+        // Output the various sections of the gltf file
+        fout << "{\n"; // JSON start
+        gltf_asset (fout);
+        gltf_scenes (fout);
+        gltf_meshgroup (e.head_mesh, fout); // nodes, materials, mesh and buffers
         fout << "}\n"; // JSON end
     }
 }
