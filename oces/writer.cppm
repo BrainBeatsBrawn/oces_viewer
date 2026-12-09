@@ -233,14 +233,17 @@ export namespace oces
             // Our buffers are:
             // A position column from the ommatidia table (motivates memory in this writer struct)
 
-            // Rearrange the memory from the oces::eye
-            sm::vvec<sm::vec<float, 3>> omm_positions (e.ommatidia.size());
-            sm::vvec<sm::vec<float, 3>> omm_orientations (e.ommatidia.size());
-            sm::vvec<float> omm_focal_offsets (e.ommatidia.size());
-            sm::vvec<float> omm_acceptance_angles (e.ommatidia.size());
-            sm::vvec<float> omm_diameters (e.ommatidia.size());
+            std::uint32_t sz = e.ommatidia.size();
+            if (!e.mirrorplanes.empty()) { sz /= 2; }
 
-            for (std::uint32_t i = 0; i < e.ommatidia.size(); ++i) {
+            // Rearrange the memory from the oces::eye
+            sm::vvec<sm::vec<float, 3>> omm_positions (sz);
+            sm::vvec<sm::vec<float, 3>> omm_orientations (sz);
+            sm::vvec<float> omm_focal_offsets (sz);
+            sm::vvec<float> omm_acceptance_angles (sz);
+            sm::vvec<float> omm_diameters (sz);
+
+            for (std::uint32_t i = 0; i < sz; ++i) {
                 omm_positions[i] = e.ommatidia[i].position;
                 omm_orientations[i] = e.ommatidia[i].orientation;
                 omm_focal_offsets[i] = e.ommatidia[i].focal_offset;

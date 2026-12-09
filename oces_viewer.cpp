@@ -1,5 +1,5 @@
 /*
- * Read OCES file then display with mathplot::compoundray::EyeVisual
+ * Read OCES file then display with mathplot and craysim::compoundray::EyeVisual
  */
 
 #include <memory>
