@@ -607,13 +607,17 @@ export namespace oces
                 std::cout << "\nReading CSV files " << filename << "\n------\n";
             }
             this->construct_filenames();
+            if (quiet == false) { std::cout << "Reading metadata _eye.csv file\n"; }
             this->read_eye_csv();
+            if (quiet == false) { std::cout << "Reading _ommatidia.csv file\n"; }
             this->read_ommatidia_csv();
             if (std::filesystem::is_regular_file (this->filestatus_rhabdomes)) {
+                if (quiet == false) { std::cout << "Reading _rhabdomes.csv file\n"; }
                 this->read_rhabdomes_csv();
             }
             // Act on mirror planes and add to position arrays
             if (!this->eye.mirrorplanes.empty() && !this->ignore_mirrors) {
+                if (quiet == false) { std::cout << "Construct mirrored eye\n"; }
                 this->eye.construct_mirror_eye();
             }
             if (quiet == false) { std::cout << "------\nSuccessfully parsed the CSV\n\n"; }
