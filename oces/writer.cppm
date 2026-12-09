@@ -144,9 +144,11 @@ export namespace oces
                  << "    \"OCES_eyes\" : {\n"
                  << "      \"generator\" : { \"program\" : \"oces::writer\", \"version\" : \"" << oces::version_string() << "\" },\n"
                  << "      \"creationDatetime\" : \"" << tp_utc << "\",\n";
+#ifndef __APPLE__
             try {
                 fout << "      \"creationDateLocaltime\" : \"" << std::chrono::get_tzdb().current_zone()->to_local(tp_utc) << "\",\n";
             } catch (const std::exception& e) {}
+#endif
             fout << "      \"version\" : \"" << oces::version_string() << "\",\n"
                  << "      \"mirrorPlanes\" : [\n";
             // for each e.mirrorPlanes...
