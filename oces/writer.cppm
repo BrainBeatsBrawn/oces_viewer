@@ -63,7 +63,7 @@ export namespace oces
                  << "    \"generator\" : \"https://github.com/BrainBeatsBrawn/oces_viewer [version "
                  << oces::version_string() << "]: oces::writer::write_gltf()\",\n"
                  << "    \"version\" : \"2.0\"\n" // This version is the *glTF* version.
-                 << "  }\n";
+                 << "  },\n";
         }
 
         //! Output a minimal scenes section of glTF
@@ -97,10 +97,11 @@ export namespace oces
             }
             fout << "      \"extensions\":{\n"
                  << "        \"OCES_eyes\":{\n"
-                 << "          \"eye\":0\n"
+                 << "          \"eye\":0,\n"
                  << "          \"mirrorPlanes\": [0]\n" // This refers to the zeroth mirror plane in the extensions section.
                  << "        }\n"
                  << "      }\n"
+                 << "    }\n"
                  << "  ],\n";
         }
 
@@ -142,8 +143,11 @@ export namespace oces
                  << "  \"extensions\" : {\n"
                  << "    \"OCES_eyes\" : {\n"
                  << "      \"generator\" : { \"program\" : \"oces::writer\", \"version\" : \"" << oces::version_string() << "\" },\n"
-                 << "      \"creationDatetime\" : \"" << std::chrono::current_zone()->to_local(tp_utc) << "\",\n"
-                 << "      \"version\" : \"" << oces::version_string() << "\",\n"
+                 << "      \"creationDatetime\" : \"" << tp_utc << "\",\n";
+            try {
+                fout << "      \"creationDateLocaltime\" : \"" << std::chrono::get_tzdb().current_zone()->to_local(tp_utc) << "\",\n";
+            } catch (const std::exception& e) {}
+            fout << "      \"version\" : \"" << oces::version_string() << "\",\n"
                  << "      \"mirrorPlanes\" : [\n";
             // for each e.mirrorPlanes...
             for (const oces::plane& mp : e.mirrorplanes) {
@@ -157,34 +161,34 @@ export namespace oces
                 } else {
                     nstr = mp.normal.str_mat(); // yields [ x, y, z ] which is glTF compatible
                 }
-                fout << "        { \"normal\" : " << nstr << " }\n"
+                fout << "        { \"normal\" : " << nstr << " },\n"
                      << "        { \"position\" : " << mp.origin.str_mat() << " }\n";
             }
-            fout << "      ]\n"
+            fout << "      ],\n"
                  << "      \"eyes\" : [\n"
                  << "      {\n"
-                 << "        \"name\" : \"" << e.name << "\"\n"
-                 << "        \"species\" : \"" << e.species << "\"\n"
+                 << "        \"name\" : \"" << e.name << "\",\n"
+                 << "        \"species\" : \"" << e.species << "\",\n"
             // For now, any eye is of type POINT_OMMATIDIAL. I think we should lose SPHERICAL and
             // SURFACE_PROPERTIES as being unnecessary. That would be this 'type' field would go.
-                 << "        \"type\" : \"POINT_OMMATIDIAL\"\n"
+                 << "        \"type\" : \"POINT_OMMATIDIAL\",\n"
                  << "        \"ommatidialProperties\" : {\n" // Columns of the ommatidia table
                  << "          \"POSITION\" : 0,\n"
                  << "          \"ORIENTATION\" : 1,\n"
                  << "          \"FOCAL_OFFSET\" : 2,\n"
-                 << "          \"DIAMETER\" : 3,\n"
+                 << "          \"DIAMETER\" : 3\n"
                  << "        }\n"
-            // Possible we'd have photoreceptorProperties (or rhabdomeProperties) here.
+            // We'd have photoreceptorProperties (or rhabdomeProperties) here.
                  << "      }\n"
                  << "      ],\n"
                  << "      \"ommatidialProperties\" : [\n"
-                 << "        { \"type\" : \"ACCESSOR\", \"value\" : 0 }\n"
-                 << "        { \"type\" : \"ACCESSOR\", \"value\" : 1 }\n"
-                 << "        { \"type\" : \"ACCESSOR\", \"value\" : 2 }\n"
+                 << "        { \"type\" : \"ACCESSOR\", \"value\" : 0 },\n"
+                 << "        { \"type\" : \"ACCESSOR\", \"value\" : 1 },\n"
+                 << "        { \"type\" : \"ACCESSOR\", \"value\" : 2 },\n"
                  << "        { \"type\" : \"ACCESSOR\", \"value\" : 4 }\n"
                  << "      ]\n"
                  << "    }\n" // OCES_eyes
-                 << "  }\n"; // extensions
+                 << "  },\n"; // extensions
         }
 
         std::string base64_vvecvecs (const sm::vvec<sm::vec<float, 3>>& vofv) const
