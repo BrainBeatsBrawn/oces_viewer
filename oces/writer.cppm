@@ -253,30 +253,33 @@ export namespace oces
 
             fout << "    { ";
             fout << "\"bufferView\" : " << 0 << ", ";
-            fout << "\"byteOffset\" : 0, ";
+            fout << "\"$comment\" : \"ommatidial lens positions\",\n";
+            fout << "      \"byteOffset\" : 0, ";
             fout << "\"componentType\" : 5126, ";
             fout << "\"type\" : \"VEC3\", ";
             fout << "\"count\" : " << omm_positions.size();
             // vertex position requires max/min to be specified in the gltf format. Not certain it's required for this buffer
             auto omm_positions_range = omm_positions.range();
-            fout << ", \"max\" : " << omm_positions_range.max.str_mat() << ", ";
+            fout << ",\n      \"max\" : " << omm_positions_range.max.str_mat() << ", ";
             fout << "\"min\" : " << omm_positions_range.min.str_mat();
             fout << " },\n";
 
             fout << "    { ";
             fout << "\"bufferView\" : " << 1 << ", ";
-            fout << "\"byteOffset\" : 0, ";
+            fout << "\"$comment\" : \"ommatidial lens orientations\",\n";
+            fout << "      \"byteOffset\" : 0, ";
             fout << "\"componentType\" : 5126, ";
             fout << "\"type\" : \"VEC3\", ";
             fout << "\"count\" : " << omm_orientations.size();
             auto omm_orientations_range = omm_orientations.range();
-            fout << ", \"max\" : " << omm_orientations_range.max.str_mat() << ", ";
+            fout << ",\n      \"max\" : " << omm_orientations_range.max.str_mat() << ", ";
             fout << "\"min\" : " << omm_orientations_range.min.str_mat();
             fout << " },\n";
 
             fout << "    { ";
             fout << "\"bufferView\" : " << 2 << ", ";
-            fout << "\"byteOffset\" : 0, ";
+            fout << "\"$comment\" : \"ommatidial focal offsets\",\n";
+            fout << "      \"byteOffset\" : 0, ";
             fout << "\"componentType\" : 5126, ";
             fout << "\"type\" : \"SCALAR\", ";
             fout << "\"count\" : " << omm_focal_offsets.size();
@@ -284,7 +287,8 @@ export namespace oces
 
             fout << "    { ";
             fout << "\"bufferView\" : " << 3 << ", ";
-            fout << "\"byteOffset\" : 0, ";
+            fout << "\"$comment\" : \"ommatidial acceptance angles\",\n";
+            fout << "      \"byteOffset\" : 0, ";
             fout << "\"componentType\" : 5126, ";
             fout << "\"type\" : \"SCALAR\", ";
             fout << "\"count\" : " << omm_acceptance_angles.size();
@@ -292,7 +296,8 @@ export namespace oces
 
             fout << "    { ";
             fout << "\"bufferView\" : " << 4 << ", ";
-            fout << "\"byteOffset\" : 0, ";
+            fout << "\"$comment\" : \"ommatidial lens diameters\",\n";
+            fout << "      \"byteOffset\" : 0, ";
             fout << "\"componentType\" : 5126, ";
             fout << "\"type\" : \"SCALAR\", ";
             fout << "\"count\" : " << omm_diameters.size();
@@ -305,7 +310,8 @@ export namespace oces
 
             fout << "    { ";
             fout << "\"buffer\" : " << 0 << ", ";
-            fout << "\"byteOffset\" : 0, ";
+            fout << "\"$comment\" : \"ommatidial lens positions\",\n";
+            fout << "      \"byteOffset\" : 0, ";
             fout << "\"byteLength\" : " << bytes_vvecvecs (omm_positions) << ", ";
             fout << "\"target\" : 34962, ";
             fout << "\"comment\" : \"positions\" ";
@@ -313,7 +319,8 @@ export namespace oces
 
             fout << "    { ";
             fout << "\"buffer\" : " << 1 << ", ";
-            fout << "\"byteOffset\" : 0, ";
+            fout << "\"$comment\" : \"ommatidial lens orientations\",\n";
+            fout << "      \"byteOffset\" : 0, ";
             fout << "\"byteLength\" : " << bytes_vvecvecs (omm_orientations) << ", ";
             fout << "\"target\" : 34962, ";
             fout << "\"comment\" : \"orientations\" ";
@@ -321,7 +328,8 @@ export namespace oces
 
             fout << "    { ";
             fout << "\"buffer\" : " << 2 << ", ";
-            fout << "\"byteOffset\" : 0, ";
+            fout << "\"$comment\" : \"ommatidial focal offsets\",\n";
+            fout << "      \"byteOffset\" : 0, ";
             fout << "\"byteLength\" : " << bytes_vvecfloats (omm_focal_offsets) << ", ";
             fout << "\"target\" : 34962, ";
             fout << "\"comment\" : \"focal_offsets\" ";
@@ -329,7 +337,8 @@ export namespace oces
 
             fout << "    { ";
             fout << "\"buffer\" : " << 3 << ", ";
-            fout << "\"byteOffset\" : 0, ";
+            fout << "\"$comment\" : \"ommatidial acceptance angles\",\n";
+            fout << "      \"byteOffset\" : 0, ";
             fout << "\"byteLength\" : " << bytes_vvecfloats (omm_acceptance_angles) << ", ";
             fout << "\"target\" : 34962, ";
             fout << "\"comment\" : \"acceptance_angles\" ";
@@ -337,7 +346,8 @@ export namespace oces
 
             fout << "    { ";
             fout << "\"buffer\" : " << 4 << ", ";
-            fout << "\"byteOffset\" : 0, ";
+            fout << "\"$comment\" : \"ommatidial lens diameters\",\n";
+            fout << "      \"byteOffset\" : 0, ";
             fout << "\"byteLength\" : " << bytes_vvecfloats (omm_diameters) << ", ";
             fout << "\"target\" : 34962, ";
             fout << "\"comment\" : \"diameters\" ";
