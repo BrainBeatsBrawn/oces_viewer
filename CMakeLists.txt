@@ -35,7 +35,8 @@ include(${PROJECT_SOURCE_DIR}/cmake/module_definitions.cmake)
 setup_module_variables_for_oces_viewer (${PROJECT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/extern/maths ${PROJECT_SOURCE_DIR}/extern/maths_hdf)
 
 # NO version of GCC is currently compiling oces_viewer
-if(NOT (CMAKE_CXX_COMPILER_ID MATCHES GNU))
+option(OCES_VIEWER_ALLOW_GCC "Set true to allow GCC see the oces_viewer target so you can try compiling it with GCC" OFF)
+if(NOT (CMAKE_CXX_COMPILER_ID MATCHES GNU) OR ${OCES_VIEWER_ALLOW_GCC})
   # For viewer programs that use mathplot, we have to compile libglad and libmathplot_fonts
   add_library(glad STATIC ${MPLOT_SOURCE_DIR}/mplot/glad/gl.c)
   target_include_directories(glad AFTER PRIVATE ${MPLOT_SOURCE_DIR})
