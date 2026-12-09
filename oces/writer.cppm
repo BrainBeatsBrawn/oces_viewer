@@ -78,7 +78,8 @@ export namespace oces::writer
                     std::uint32_t mi = 0u;
                     for (auto mp : e.mirrorplanes) {
                         fout_eye << "mirrorplane_" << mi << "_origin," << mp.origin.str_comma_separated(' ') << "\n"
-                                 << "mirrorplane_" << mi++ << "_normal," << mp.normal.str_comma_separated(' ') << "\n";
+                                 << "mirrorplane_" << mi << "_normal," << mp.normal.str_comma_separated(' ') << "\n";
+                        mi += 1;
                     }
                 }
 
