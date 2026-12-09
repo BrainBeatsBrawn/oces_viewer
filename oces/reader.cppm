@@ -67,17 +67,10 @@ export namespace oces
 
         virtual ~reader_base() {}
 
-        void read (const std::string& _filename, const bool quiet)
+        void read (const std::string& _filename, const bool quiet = false)
         {
             this->filename = _filename;
             this->read_impl (quiet);
-            this->postprocess();
-        }
-
-        void read (const std::string& _filename)
-        {
-            this->filename = _filename;
-            this->read_impl (true); // true is quiet
             this->postprocess();
         }
 
@@ -122,17 +115,19 @@ export namespace oces
     struct reader : public oces::reader_base
     {
         reader(){}
-        reader (const std::string& _filename, const bool& _ignore_mirrors = false)
+        reader (const std::string& _filename, const bool& _ignore_mirrors = false, const bool& _quiet = false)
         {
-            this->filename = _filename;
             this->ignore_mirrors = _ignore_mirrors;
-            this->read_impl();
-            this->postprocess();
+            this->read (_filename, _quiet);
         }
 
     private:
-        void read_impl (const bool quiet = true)
+        void read_impl (const bool quiet = false)
         {
+            if (quiet == false) {
+                std::cout << "\nReading glTF file " << filename << "\n------\n";
+            }
+
             tinygltf::Model model;
             tinygltf::TinyGLTF loader;
             std::string err = "";
@@ -384,6 +379,7 @@ export namespace oces
                 this->process_node (model, gltf_node, root_transform);
             }
 
+            if (quiet == false) { std::cout << "------\nSuccessfully parsed the glTF\n\n"; }
             this->read_success = true;
         }
 
@@ -555,12 +551,10 @@ export namespace oces
         std::string filename_oces;
 
         csv_reader() {}
-        csv_reader (const std::string& _filename, const bool& _ignore_mirrors = false)
+        csv_reader (const std::string& _filename, const bool& _ignore_mirrors = false, const bool& _quiet = false)
         {
-            this->filename = _filename;
             this->ignore_mirrors = _ignore_mirrors;
-            this->read_impl();
-            this->postprocess();
+            this->read (_filename, _quiet);
         }
 
     private:
@@ -609,7 +603,9 @@ export namespace oces
 
         void read_impl (const bool quiet = true)
         {
-            if (quiet == false) { std::cout << "Reading CSV\n"; }
+            if (quiet == false) {
+                std::cout << "\nReading CSV files " << filename << "\n------\n";
+            }
             this->construct_filenames();
             this->read_eye_csv();
             this->read_ommatidia_csv();
@@ -620,6 +616,7 @@ export namespace oces
             if (!this->eye.mirrorplanes.empty() && !this->ignore_mirrors) {
                 this->eye.construct_mirror_eye();
             }
+            if (quiet == false) { std::cout << "------\nSuccessfully parsed the CSV\n\n"; }
             this->read_success = true;
         }
 
