@@ -6,7 +6,7 @@
 #include <string>
 
 import oces.reader;
-import oces.csv_write;
+import oces.writer;
 
 namespace local
 {
@@ -38,7 +38,7 @@ int main (int argc, char** argv)
     local::stripFileSuffix (filebase);
 
     std::string fileeye = filebase + ".eye";
-    oces::write_compound_ray_csv (oces_reader.eye, fileeye);
+    oces::writer::csv::write_compound_ray (oces_reader.eye, fileeye);
     std::cout << "Wrote eye file " << fileeye << std::endl;
 
     if (argc > 2) {

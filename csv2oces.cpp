@@ -6,7 +6,6 @@
 #include <string>
 
 import oces.reader;
-import oces.csv_write; // write csv out for verification
 import oces.writer;
 
 int main (int argc, char** argv)
@@ -23,9 +22,8 @@ int main (int argc, char** argv)
     reader.read (filename);
 
     // Verify
-    oces::write_csv_files (reader.eye, "./test");
+    oces::writer::csv::write (reader.eye, "./test");
 
-    oces::writer wrt;
     //wrt.write_gltf (*(reader.get_eye()), reader.filename_oces);
-    wrt.write_gltf (*(reader.get_eye()), "./test.gltf");
+    oces::writer::gltf::write (*(reader.get_eye()), "./test.gltf");
 }

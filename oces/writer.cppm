@@ -8,6 +8,7 @@ module;
 #include <chrono>
 #include <filesystem>
 #include <vector>
+#include <cmath>
 
 export module oces.writer;
 
@@ -16,48 +17,130 @@ import sm.vec;
 import sm.vvec;
 import sm.base64;
 
-export namespace oces
+export namespace oces::writer
 {
-    union float_bytes
+    namespace csv
     {
-        float f;
-        std::uint8_t bytes[sizeof(float)];
-    };
-
-    struct writer
-    {
-        // Potentially a method of oces::eye? See how complex it gets...
-        void write_gltf (const oces::eye& e, const std::string& filename)
+        void write_compound_ray (const oces::eye& e, const std::string& filename)
         {
-            // Avoid overwriting:
-            if (std::filesystem::is_regular_file (filename)) {
-                std::cerr << filename << " exists already, not overwriting it\n";
+            std::ofstream fout (filename.c_str(), std::ios::out | std::ios::trunc);
+            if (fout.is_open()) {
+                for (size_t i = 0; i < e.ommatidia.size(); ++i) {
+                    fout << e.ommatidia[i].position.str_comma_separated (' ') << " "
+                         << e.ommatidia[i].orientation.str_comma_separated (' ')
+                         << " " << e.ommatidia[i].acceptance_angle
+                         << " " << std::abs(e.ommatidia[i].focal_offset)
+                         << std::endl;
+                }
+                fout.close();
+            }
+        }
+
+        // Generate the CSV in a format that the biologist would provide this information
+        void write (const oces::eye& e, const std::string& filename_base)
+        {
+            if (e.have_ommatidia() == false) {
+                // No ommatidia, no files to output.
+                std::cerr << __func__ << ": No ommatidia in this eye, returning\n";
                 return;
             }
 
-            std::cout << "Writing eye with " << e.ommatidia.size() << " ommatidia to " << filename << std::endl;
+            bool have_rhab = e.have_rhabdomes();
 
-            std::ofstream fout;
-            fout.open (filename, std::ios::out|std::ios::trunc);
-            if (!fout.is_open()) {
-                throw std::runtime_error ("oces::write_gltf(): Failed to open file for writing");
+            // Outputs several files, one for ommatidia, one for rhabdome/photoreceptor, one for eye/metadata
+            std::string omm_filename = filename_base + "_ommatidia.csv";
+            std::string rhab_filename = filename_base + "_rhabdomes.csv";
+            std::string eye_filename = filename_base + "_eye.csv";
+            // std::string head_filename = filename_base + "_head.csv"; // head, too?
+
+            // The per-eye metadata CSV is in col format
+            std::ofstream fout_eye (eye_filename.c_str(), std::ios::out | std::ios::trunc);
+            if (fout_eye.is_open()) {
+
+                fout_eye << "Property,Type,Uncertainty\n";
+
+                fout_eye << "position," << oces::property_type_to_string (e.prop_types.position)
+                         << "," << e.meas_uncertainty.position << '\n'
+                         << "orientation," << oces::property_type_to_string (e.prop_types.orientation)
+                         << "," << e.meas_uncertainty.orientation << '\n'
+                         << "diameter," << oces::property_type_to_string (e.prop_types.diameter)
+                         << "," << e.meas_uncertainty.diameter << '\n'
+                         << "focal_offset," << oces::property_type_to_string (e.prop_types.focal_offset)
+                         << "," << e.meas_uncertainty.focal_offset << '\n'
+                         << "acceptance_angle," << oces::property_type_to_string (e.prop_types.acceptance_angle)
+                         << "," << e.meas_uncertainty.acceptance_angle << '\n'
+                         << "most_responsive_wavelength," << oces::property_type_to_string (e.prop_types.most_responsive_wavelength)
+                         << "," << e.meas_uncertainty.most_responsive_wavelength << '\n';
+
+                // Also mirror info
+                if (!e.mirrorplanes.empty()) {
+                    fout_eye << "\nMirror_param,Value\n";
+                    std::uint32_t mi = 0u;
+                    for (auto mp : e.mirrorplanes) {
+                        fout_eye << "mirrorplane_" << mi << "_origin," << mp.origin.str_comma_separated(' ') << "\n"
+                                 << "mirrorplane_" << mi++ << "_normal," << mp.normal.str_comma_separated(' ') << "\n";
+                    }
+                }
+
+                fout_eye.close();
             }
-            // Output the various sections of the gltf file
-            fout << "{\n"; // JSON start
 
-            gltf_asset (fout);
-            gltf_scenes (fout);
-            gltf_nodes (e, fout);
-            gltf_materials (fout);
-            gltf_meshes (e, fout);
-            gltf_oces_extension (e, fout);
-            gltf_buffers (e, fout);
+            std::ofstream fout_omm (omm_filename.c_str(), std::ios::out | std::ios::trunc);
+            std::ofstream fout_rhab;
+            if (have_rhab) {
+                fout_rhab.open (rhab_filename.c_str(), std::ios::out | std::ios::trunc);
+            }
 
-            fout << "}\n"; // JSON end
+            // We write out the non-mirrored eye, along with the mirror plane information
+            std::uint32_t sz = e.ommatidia.size();
+            if (!e.mirrors.empty()) { sz /= 2u; }
+
+            if (fout_omm.is_open() && (!have_rhab || fout_rhab.is_open())) {
+                fout_omm << "header_line,ommatidium_index,position_x,position_y,position_z,"
+                         << "orientation_x,orientation_y,orientation_z,acceptance_angle,focal_offset,diameter\n";
+                if (have_rhab) {
+                    fout_rhab << "header_line,rhabdome_index,ommatidium_index,most_responsive_wavelenth\n";
+                }
+                for (size_t omm_i = 0; omm_i < sz; ++omm_i) {
+                    fout_omm << "ommatidium_line," << e.ommatidia[omm_i].id << ","
+                             << e.ommatidia[omm_i].position.str_comma_separated (',') << ","
+                             << e.ommatidia[omm_i].orientation.str_comma_separated (',')
+                             << "," << e.ommatidia[omm_i].acceptance_angle
+                             << "," << std::abs(e.ommatidia[omm_i].focal_offset)
+                             << "," << e.ommatidia[omm_i].diameter
+                             << std::endl;
+                    if (have_rhab) {
+                        for (size_t rhab_i = 0; rhab_i < e.ommatidia[omm_i].rhabdomes.size(); ++rhab_i) {
+                            fout_rhab << "rhabdome_line," << e.ommatidia[omm_i].rhabdomes[rhab_i].id
+                                      << "," << e.ommatidia[omm_i].id
+                                      << "," << e.ommatidia[omm_i].rhabdomes[rhab_i].pr.most_responsive_wavelength
+                                      << std::endl;
+                        }
+                    }
+                }
+                fout_omm.close();
+                if (have_rhab) { fout_rhab.close(); }
+            } else {
+                std::cerr << "Failed to open files (" << omm_filename;
+                if (have_rhab) {
+                    std::cerr << " and " << rhab_filename;
+                }
+                std::cerr << ") for output" << std::endl;
+            }
         }
 
+    }
+
+    namespace gltf
+    {
+        union float_bytes
+        {
+            float f;
+            std::uint8_t bytes[sizeof(float)];
+        };
+
         //! Output the asset section of glTF
-        void gltf_asset (std::ofstream& fout) const
+        void gltf_asset (std::ofstream& fout)
         {
             fout << "  \"asset\" : {\n"
                  << "    \"generator\" : \"https://github.com/BrainBeatsBrawn/oces_viewer [version "
@@ -67,13 +150,13 @@ export namespace oces
         }
 
         //! Output a minimal scenes section of glTF
-        void gltf_scenes (std::ofstream& fout) const
+        void gltf_scenes (std::ofstream& fout)
         {
             fout << "  \"scenes\" : [ { \"nodes\" : [ 0 ] } ],\n";
         }
 
         //! Output a nodes section of glTF
-        void gltf_nodes (const oces::eye& e, std::ofstream& fout) const
+        void gltf_nodes (const oces::eye& e, std::ofstream& fout)
         {
             std::uint32_t mi = 0u;
             fout << "  \"nodes\" : [\n";
@@ -106,13 +189,13 @@ export namespace oces
         }
 
         //! Output a minimal materials section of glTF
-        void gltf_materials (std::ofstream& fout) const
+        void gltf_materials (std::ofstream& fout)
         {
             fout << "  \"materials\" : [ { \"doubleSided\" : true } ],\n";
         }
 
         //! Output a meshes section of glTF
-        void gltf_meshes (const oces::eye& e, std::ofstream& fout) const
+        void gltf_meshes (const oces::eye& e, std::ofstream& fout)
         {
             // glTF meshes
             if (!e.head_mesh.empty()) {
@@ -136,7 +219,7 @@ export namespace oces
             }
         }
 
-        void gltf_oces_extension (const oces::eye& e, std::ofstream& fout) const
+        void gltf_oces_extension (const oces::eye& e, std::ofstream& fout)
         {
             const auto tp_utc { std::chrono::system_clock::now() };
             fout << "  \"extensionsUsed\" : [ \"OCES_eyes\" ],\n"
@@ -193,7 +276,7 @@ export namespace oces
                  << "  },\n"; // extensions
         }
 
-        std::string base64_vvecvecs (const sm::vvec<sm::vec<float, 3>>& vofv) const
+        std::string base64_vvecvecs (const sm::vvec<sm::vec<float, 3>>& vofv)
         {
             std::vector<std::uint8_t> _bytes ((vofv.size() * 12), 0); // 3 floats per vec, 4 bytes per float
             std::size_t b = 0u;
@@ -209,9 +292,9 @@ export namespace oces
             }
             return sm::base64::encode (_bytes);
         }
-        std::size_t bytes_vvecvecs (const sm::vvec<sm::vec<float, 3>>& vofv) const { return (3 * sizeof(float) * vofv.size()); }
+        std::size_t bytes_vvecvecs (const sm::vvec<sm::vec<float, 3>>& vofv) { return (3 * sizeof(float) * vofv.size()); }
 
-        std::string base64_vvecfloats (const sm::vvec<float>& voff) const
+        std::string base64_vvecfloats (const sm::vvec<float>& voff)
         {
             std::vector<std::uint8_t> _bytes ((voff.size() * 4), 0); // 4 bytes per float
             std::size_t b = 0u;
@@ -225,10 +308,10 @@ export namespace oces
             }
             return sm::base64::encode (_bytes);
         }
-        std::size_t bytes_vvecfloats (const sm::vvec<float>& voff) const { return (sizeof(float) * voff.size()); }
+        std::size_t bytes_vvecfloats (const sm::vvec<float>& voff) { return (sizeof(float) * voff.size()); }
 
         // Output the buffers, bufferviews and accessors sections of glTF
-        void gltf_buffers (const oces::eye& e, std::ofstream& fout) const
+        void gltf_buffers (const oces::eye& e, std::ofstream& fout)
         {
             // Our buffers are:
             // A position column from the ommatidia table (motivates memory in this writer struct)
@@ -374,5 +457,35 @@ export namespace oces
 
             fout << "  ]\n";
         }
-    };
+
+        // Write out gltf
+        void write (const oces::eye& e, const std::string& filename)
+        {
+            // Avoid overwriting:
+            if (std::filesystem::is_regular_file (filename)) {
+                std::cerr << filename << " exists already, not overwriting it\n";
+                return;
+            }
+
+            std::cout << "Writing eye with " << e.ommatidia.size() << " ommatidia to " << filename << std::endl;
+
+            std::ofstream fout;
+            fout.open (filename, std::ios::out|std::ios::trunc);
+            if (!fout.is_open()) {
+                throw std::runtime_error ("oces::write_gltf(): Failed to open file for writing");
+            }
+            // Output the various sections of the gltf file
+            fout << "{\n"; // JSON start
+
+            gltf_asset (fout);
+            gltf_scenes (fout);
+            gltf_nodes (e, fout);
+            gltf_materials (fout);
+            gltf_meshes (e, fout);
+            gltf_oces_extension (e, fout);
+            gltf_buffers (e, fout);
+
+            fout << "}\n"; // JSON end
+        }
+    }
 }

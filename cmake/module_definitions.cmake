@@ -36,7 +36,6 @@ macro(setup_module_variables_for_oces_viewer oces_directory maths_directory math
   set(OCES_WRITER_MODULES
     ${OCES_MATHS_MODULES}
     ${oces_directory}/oces/eye.cppm
-    ${oces_directory}/oces/csv_write.cppm
     ${oces_directory}/oces/writer.cppm
   )
   list(REMOVE_DUPLICATES OCES_WRITER_MODULES)
