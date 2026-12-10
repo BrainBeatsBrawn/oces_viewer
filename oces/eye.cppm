@@ -6,6 +6,7 @@ module;
 #include <vector>
 #include <string>
 #include <fstream>
+#include <chrono>
 
 export module oces.eye;
 
@@ -66,6 +67,7 @@ export namespace oces
     };
 
     // Is the property measured, estimated, derived from measurements? This should be part of OCES.
+    // This may want to be omm_measurement, omm_estiamte, omm_derivation, pr_measurement, etc?
     enum class property_type : std::uint32_t
     {
         unknown,
@@ -120,7 +122,7 @@ export namespace oces
         float focal_offset = 0.0f;
         float acceptance_angle = 0.0f;
 
-        // Rhabdome/photoreceptor properties
+        // Rhabdome/photoreceptor properties. Choose names that do not clash with ommatidial properties
         float most_responsive_wavelength = 0.0f;
     };
 
@@ -181,6 +183,7 @@ export namespace oces
     {
         std::string name = {};    // e.g. sample1
         std::string species = {}; // e.g. Catalyphis velox
+        std::chrono::time_point<std::chrono::system_clock> creation_date_time_utc;
 
         // A compound eye consists of many ommatidia
         std::vector<ommatidium> ommatidia = {};
@@ -258,6 +261,17 @@ export namespace oces
                 }
             }
             return have_rhabdomes;
+        }
+
+        bool creation_date_initialized() const
+        {
+            bool date_set = false;
+            if (std::chrono::duration_cast<std::chrono::seconds>(this->creation_date_time_utc.time_since_epoch()).count() == 0) {
+                date_set = false;
+            } else {
+                date_set = true;
+            }
+            return date_set;
         }
 
         // Does this eye have any ommatidia specified?

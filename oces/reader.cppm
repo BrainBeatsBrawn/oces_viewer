@@ -10,6 +10,7 @@ module;
 #include <sstream>
 #include <filesystem>
 #include <cmath>
+#include <chrono>
 
 #define TINYGLTF_IMPLEMENTATION
 #define STB_IMAGE_IMPLEMENTATION
@@ -453,6 +454,16 @@ export namespace oces
                         // Compound-ray eye files use acceptance angle, rather than optical lens diameter
                         this->eye.ommatidia[i].acceptance_angle = 2.0f * std::atan2 (_diameter[i] / 2.0f, std::abs (_focal_offset[i]));
                     }
+                }
+
+                if (ev.Has("creationDatetime")) {
+                    std::string dtstr = ev.Get("creationDatetime").Get<std::string>();
+                    // Turn dtstr into a time point
+                    std::cout << "creationDatetime: " << dtstr << std::endl;
+                    std::chrono::sys_time<std::chrono::nanoseconds> tp;
+                    std::istringstream in{dtstr};
+                    in >> std::chrono::parse("%F %T", tp);
+                    this->eye.creation_date_time_utc = std::chrono::time_point_cast<std::chrono::system_clock::duration>(tp);
                 }
 
                 // Read "mirrorPlanes" from "OCES_eyes"

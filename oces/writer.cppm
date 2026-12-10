@@ -83,6 +83,27 @@ namespace oces
                     }
                 }
 
+                // Metadata
+                fout_eye << "\nMetadatum,Value\n"
+                         << "species," << e.species << "\n"
+                         << "name," << e.name << "\n";
+                if (e.creation_date_initialized() == false) {
+                    const std::chrono::time_point<std::chrono::system_clock> tp_utc { std::chrono::system_clock::now() };
+                    fout_eye << "creationDatetime," << tp_utc << "\n";
+#ifndef __APPLE__
+                    try {
+                        fout_eye << "creationDateLocaltime," << std::chrono::get_tzdb().current_zone()->to_local(tp_utc) << "\n";
+                    } catch (const std::exception& ex) {}
+#endif
+                } else {
+                    fout_eye << "creationDatetime," << e.creation_date_time_utc << "\n";
+#ifndef __APPLE__
+                    try {
+                        fout_eye << "creationDateLocaltime," << std::chrono::get_tzdb().current_zone()->to_local(e.creation_date_time_utc) << "\n";
+                    } catch (const std::exception& ex) {}
+#endif
+                }
+
                 fout_eye.close();
             }
 
@@ -224,17 +245,27 @@ namespace oces
 
     void gltf_oces_extension (const oces::eye& e, std::ofstream& fout)
     {
-        const auto tp_utc { std::chrono::system_clock::now() };
         fout << "  \"extensionsUsed\" : [ \"OCES_eyes\" ],\n"
              << "  \"extensions\" : {\n"
              << "    \"OCES_eyes\" : {\n"
-             << "      \"generator\" : { \"program\" : \"oces::writer\", \"version\" : \"" << oces::version_string() << "\" },\n"
-             << "      \"creationDatetime\" : \"" << tp_utc << "\",\n";
+             << "      \"generator\" : { \"program\" : \"oces::writer\", \"version\" : \"" << oces::version_string() << "\" },\n";
+
+        if (e.creation_date_initialized() == false) {
+            const std::chrono::time_point<std::chrono::system_clock> tp_utc { std::chrono::system_clock::now() };
+            fout << "      \"creationDatetime\" : \"" << tp_utc << "\",\n";
 #ifndef __APPLE__
-        try {
-            fout << "      \"creationDateLocaltime\" : \"" << std::chrono::get_tzdb().current_zone()->to_local(tp_utc) << "\",\n";
-        } catch (const std::exception& e) {}
+            try {
+                fout << "      \"creationDateLocaltime\" : \"" << std::chrono::get_tzdb().current_zone()->to_local(tp_utc) << "\",\n";
+            } catch (const std::exception& ex) {}
 #endif
+        } else {
+            fout << "      \"creationDatetime\" : \"" << e.creation_date_time_utc << "\",\n";
+#ifndef __APPLE__
+            try {
+                fout << "      \"creationDateLocaltime\" : \"" << std::chrono::get_tzdb().current_zone()->to_local(e.creation_date_time_utc) << "\",\n";
+            } catch (const std::exception& ex) {}
+#endif
+        }
         fout << "      \"version\" : \"" << oces::version_string() << "\",\n"
              << "      \"mirrorPlanes\" : [\n";
         // for each e.mirrorPlanes...
