@@ -560,12 +560,6 @@ export namespace oces
                 if (!root_nodes[i]) { continue; }
                 auto& gltf_node = model.nodes[i];
                 oces::gltf::process_node (this->eye.head_mesh, "head", model, gltf_node, root_transform);
-                std::cout << "eye head_mesh named " << this->eye.head_mesh.name << " has "
-                          << this->eye.head_mesh.indices << " indices\n"
-                          << this->eye.head_mesh.positions << " posns\n"
-                //<< this->eye.head_mesh.normals << " normals\n"
-                          << this->eye.head_mesh.colours.size() << " colours\nand transform:\n"
-                          << this->eye.head_mesh.transform << std::endl;
             }
 
             if (quiet == false) { std::cout << "------\nSuccessfully parsed the glTF\n\n"; }
