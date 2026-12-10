@@ -1,0 +1,97 @@
+I've encountered a modules bug with this program that I'm working on:
+
+https://github.com/BrainBeatsBrawn/oces_viewer/tree/dev/for_oces_paper
+
+The CMake target 'oces_viewer' in that branch fails on GCC, but is
+compiled by clang and VisualStudio.
+
+The GCC error message is like:
+
+error: failed to read compiled module cluster N: Bad file data
+
+Here's a reduction of the problem:
+
+\\ vec.cppm
+\\
+\\ This module contains a function 'angle', containing a lambda 'dot_product'
+\\
+export module sm.vec;
+
+namespace sm
+{
+    export template <typename S>
+    struct vec
+    {
+        void angle()
+        {
+            auto dot_product = [] {};
+        }
+    };
+}
+
+\\ VisualModel.cppm
+\\
+\\ This module imports sm.vec and uses the 'angle' function
+\\
+export module mplot.visualmodel;
+import sm.vec;
+
+export namespace mplot
+{
+    struct NavMesh
+    {
+        void traverse_triangles (sm::vec<float>& tn0)
+        {
+            tn0.angle();
+        }
+    };
+}
+
+\\ eye.cppm
+\\
+\\ This module also import sm.vec and uses the 'angle' function
+\\
+export module oces.eye;
+import sm.vec;
+
+void compute_fov_max (sm::vec<float>& ommatidia)
+{
+    ommatidia.angle();
+}
+
+\\ main.cpp
+\\
+\\ This program imports eye and visualmodel and compiling it causes
+\\ the error.
+\\
+import oces.eye;
+import mplot.visualmodel;
+import sm.vec;
+
+sm::vec<float> cursorpos;
+
+# build.sh
+#
+#!/bin/bash
+# Don't forget to rm -rf gcm.cache
+g++ -std=c++20 -fmodules -x c++ -c vec.cppm         -o vec.o         || exit 1
+g++ -std=c++20 -fmodules -x c++ -c VisualModel.cppm -o VisualModel.o || exit 1
+g++ -std=c++20 -fmodules -x c++ -c eye.cppm         -o eye.o         || exit 1
+g++ -std=c++20 -fmodules -c main.cpp                -o main.o
+
+
+vec.cppm exports the class template vec, which contains a function
+'angle' which has a lambda in it.
+
+Two other modules, eye.cppm and VisualModel.cppm, import vec.cppm and
+use the function 'angle'. These compile ok.
+
+A program imports eye.cppm, VisualModel.cppm and vec.cppm. The
+compiler gets confused at this point and emits the error.
+
+You can make the error go away by removing the lambda from vec::angle.
+
+The bug seems to have occured from around GCC 15.3.1. GCC 15.2 compiles
+the reduction successfully.
+
+Potentially related bugs are 125144 and 125356
