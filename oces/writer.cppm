@@ -174,7 +174,7 @@ namespace oces
                  << "        }\n"
                  << "      },\n"
                  << "      \"translation\" : " << e.head_mesh.transform.translation().str_mat() << ",\n"
-                 << "      \"scale\" : " << e.head_mesh.transform.scaling_vec().str_mat()
+                 << "      \"scale\" : " << e.head_mesh.transform.scaling_vec().str_mat() << "\n"
                  << "    },\n";
         }
         fout << "    {\n";
@@ -204,22 +204,20 @@ namespace oces
     {
         // glTF meshes
         if (!e.head_mesh.empty()) {
-            // FIXME: Add primitives to this...
             fout << "  \"meshes\" : [\n"
-                 << "  {\n"
-                 << "    \"name\" : \"head-mesh\",\n"
-                 << "    \"primitives\" : [\n"
                  << "    {\n"
-                 << "      \"attributes\" : {\n"
-                 << "        \"POSITION\" : 6,\n"
-                 << "        \"NORMAL\" : 7,\n"
-                 << "        \"TEXCOORD_0\" : 0\n"
-                 << "      },\n"
-                 << "      \"indices\" : 5,\n"
-                 << "      \"material\" : 0\n"
+                 << "      \"name\" : \"head-mesh\",\n"
+                 << "      \"primitives\" : [\n"
+                 << "        {\n"
+                 << "          \"attributes\" : {\n"
+                 << "            \"POSITION\" : 6,\n"
+                 << "            \"NORMAL\" : 7\n"
+                 << "          },\n"
+                 << "          \"indices\" : 5,\n"
+                 << "          \"material\" : 0\n"
+                 << "        }\n"
+                 << "      ]\n"
                  << "    }\n"
-                 << "    ]\n"
-                 << "  }\n"
                  << "  ],\n";
         }
     }
