@@ -42,6 +42,189 @@ export import oces.hexeye;
 
 export namespace oces
 {
+    namespace gltf
+    {
+        /**
+         * Copy data from the buffer identified by accessor_idx into the output vvec.
+         *
+         * \tparam T The type of the data elements in output. May be a scalar such as float or double, or a
+         * fixed size data type such as sm::vec<float, 3> or float3
+         *
+         * \param model The initialized (by a tinygltf::TinyGLTF loader) tinygltf model reference.
+         *
+         * \param accessor_idx An integer index for the accessor to the glTF buffer
+         *
+         * \param output The output vvec. This will be resized, then filled with a *copy* of the data held
+         * in the TinyGLTF model.
+         */
+        template<typename T>
+        void get_buffer (const tinygltf::Model& model, const int32_t accessor_idx, std::vector<T>& output)
+        {
+            constexpr bool debug_get_buffer = false;
+
+            if (accessor_idx == -1) { return; }
+
+            const tinygltf::Accessor& gltf_accessor      = model.accessors[accessor_idx];
+            const tinygltf::BufferView& gltf_buffer_view = model.bufferViews[gltf_accessor.bufferView];
+            const int32_t elmt_cmpt_byte_size = tinygltf::GetComponentSizeInBytes(gltf_accessor.componentType);
+            const int32_t cmpts_in_type  = tinygltf::GetNumComponentsInType(gltf_accessor.type);
+
+            if (elmt_cmpt_byte_size == (static_cast<int32_t>(sizeof(T)) / cmpts_in_type)) {
+                output.resize (gltf_accessor.count);
+                // copy data from model.buffers[gltf_buffer_view.buffer].data (vector<unsigned char>) to vvec_of_vec.
+                if constexpr (debug_get_buffer) {
+                    std::cerr << "Memcpy " << gltf_accessor.count * elmt_cmpt_byte_size * cmpts_in_type
+                              << " bytes from accessor index " << accessor_idx << ", buffer view byte offset is " << gltf_buffer_view.byteOffset << "\n";
+                }
+                std::memcpy (output.data(),
+                             model.buffers[gltf_buffer_view.buffer].data.data() + gltf_buffer_view.byteOffset,
+                             gltf_accessor.count * elmt_cmpt_byte_size * cmpts_in_type);
+            } else if (elmt_cmpt_byte_size < (static_cast<int32_t>(sizeof(T)) / cmpts_in_type)) {
+                std::stringstream ee;
+                ee << "Failed to memcpy in get_buffer because elmt_cmpt_byte_size " << elmt_cmpt_byte_size
+                   << " < sizeof(T) = " << static_cast<int32_t>(sizeof(T))
+                   << "\n sizeof(T)/cmpts_in_type = " << (static_cast<int32_t>(sizeof(T)) / cmpts_in_type);
+                throw std::runtime_error (ee.str());
+            } else {
+                std::stringstream ee;
+                ee << "Failed to memcpy in get_buffer!\n cmpts_in_type = " << cmpts_in_type
+                   << "\n elmt_cmpt_byte_size = " <<  elmt_cmpt_byte_size
+                   << "\n sizeof(T) = " << static_cast<int32_t>(sizeof(T))
+                   << "\n sizeof(T)/cmpts_in_type = " << (static_cast<int32_t>(sizeof(T)) / cmpts_in_type);
+                throw std::runtime_error (ee.str());
+            }
+        }
+
+        /**
+         * Process nodes to read a mesh from the node named @nodename into the meshgroup @mg.
+         *
+         * This reads vertex positions, normals and indices, but not colours for now.
+         */
+        void process_node (oces::meshgroup& mg, const std::string& nodename,
+                           const tinygltf::Model& model, const tinygltf::Node& gltf_node, const sm::mat<float, 4>& parent_matrix)
+        {
+            constexpr bool debug_gltf = true;
+
+            std::cerr << "Process node " << gltf_node.name << std::endl;
+
+            auto translation = sm::mat<float, 4>::identity();
+            if (!gltf_node.translation.empty()) {
+                auto tr = sm::vec<double>{ gltf_node.translation[0], gltf_node.translation[1], gltf_node.translation[2] };
+                sm::vec<float> trf = tr.as<float>();
+                translation.translate (trf);
+            }
+            auto rotation = sm::mat<float, 4>::identity();
+            if (!gltf_node.rotation.empty()) {
+                sm::quaternion<double> q(gltf_node.rotation[3], gltf_node.rotation[0], gltf_node.rotation[1], gltf_node.rotation[2]);
+                rotation.rotate (q);
+            }
+            auto scale = sm::mat<float, 4>::identity();
+            if (!gltf_node.scale.empty()) {
+                scale.scale (sm::vec<double>({ gltf_node.scale[0], gltf_node.scale[1], gltf_node.scale[2] }).as<float>());
+            }
+            auto matrix = sm::mat<float, 4>::identity();
+            if (!gltf_node.matrix.empty()) {
+                for (uint32_t i = 0; i < 16; ++i) { matrix.arr[i] = static_cast<float>(gltf_node.matrix[i]); }
+            }
+            const sm::mat<float, 4> node_xform = parent_matrix * matrix * translation * rotation * scale;
+
+            if (gltf_node.mesh != -1) {
+                const auto& gltf_mesh = model.meshes[gltf_node.mesh];
+                if constexpr (debug_gltf == true) {
+                    std::cerr << "Processing glTF mesh: '" << gltf_mesh.name << "'\n";
+                    std::cerr << "\tNum mesh primitive groups: " << gltf_mesh.primitives.size() << std::endl;
+                }
+                std::cerr << "Comparing node.name (" << gltf_node.name << ") and nodename (" << nodename << ")\n";
+                if (gltf_node.name == nodename) {
+                    std::cerr << "Have target node '"<< nodename << "'; read mesh(es)\n";
+                    for (auto& gltf_primitive : gltf_mesh.primitives) {
+                        if (gltf_primitive.mode != TINYGLTF_MODE_TRIANGLES) { throw std::runtime_error ("Non-triangle primitive"); }
+                        std::cerr << "Have head mesh; reading it. meshgroup name is " << gltf_mesh.name << "\n";
+                        mg.name = gltf_mesh.name;
+                        // Indices
+                        {
+                            const tinygltf::Accessor& _accessor = model.accessors[gltf_primitive.indices];
+                            const int32_t elmt_cmpt_byte_size = tinygltf::GetComponentSizeInBytes (_accessor.componentType);
+                            const int32_t cmpts_in_type  = tinygltf::GetNumComponentsInType (_accessor.type);
+                            if (cmpts_in_type != 1) { throw std::runtime_error ("Expect 1 component in type for indices"); }
+                            if (elmt_cmpt_byte_size == 4) {
+                                oces::gltf::get_buffer<uint32_t> (model, gltf_primitive.indices, mg.indices);
+                            } else if (elmt_cmpt_byte_size == 2) {
+                                std::vector<uint16_t> hmi16;
+                                oces::gltf::get_buffer<uint16_t> (model, gltf_primitive.indices, hmi16);
+                                // copy to meshgroup indices
+                                mg.indices.resize (hmi16.size());
+                                for (uint32_t i = 0; i < hmi16.size(); ++i) { mg.indices[i] = hmi16[i]; }
+                            } else {
+                                throw std::runtime_error ("Deal with 1 byte or 8 byte index size");
+                            }
+                        }
+                        mg.transform = node_xform;
+                        if constexpr (debug_gltf == true) { std::cerr << "\t\tNum triangles is indices size/3: " << mg.indices.size() / 3 << std::endl; }
+                        // Positions
+                        assert (gltf_primitive.attributes.find( "POSITION" ) !=  gltf_primitive.attributes.end());
+                        const int32_t pos_accessor_idx = gltf_primitive.attributes.at ("POSITION");
+                        oces::gltf::get_buffer<sm::vec<float>> (model, pos_accessor_idx, mg.positions);
+                        if constexpr (debug_gltf == true) { std::cerr << "\t\tNum vertices(positions count): " << mg.positions.size() << std::endl; }
+
+                        const auto& pos_gltf_accessor = model.accessors[pos_accessor_idx];
+                        sm::vec<double> minvals = { pos_gltf_accessor.minValues[0], pos_gltf_accessor.minValues[1], pos_gltf_accessor.minValues[2] };
+                        sm::vec<double> maxvals = { pos_gltf_accessor.maxValues[0], pos_gltf_accessor.maxValues[1], pos_gltf_accessor.maxValues[2] };
+                        mg.object_aabb = sm::interval<sm::vec<float>> (minvals.as<float>(), maxvals.as<float>());
+                        mg.world_aabb = sm::interval<sm::vec<float>> ((node_xform * mg.object_aabb.min).less_one_dim(),
+                                                                      (node_xform * mg.object_aabb.max).less_one_dim());
+                        // Normals
+                        auto normal_accessor_iter = gltf_primitive.attributes.find ("NORMAL");
+                        if (normal_accessor_iter != gltf_primitive.attributes.end()) {
+                            if constexpr (debug_gltf == true) { std::cerr << "\t\tHas vertex normals: true\n"; }
+                            const int32_t normal_accessor_idx = gltf_primitive.attributes.at ("NORMAL");
+                            oces::gltf::get_buffer<sm::vec<float>> (model, normal_accessor_idx, mg.normals);
+                        }
+                        // omit to read texture coordinates
+                        // omit handling of vertex colours
+                    }
+                }
+
+            } else if (!gltf_node.children.empty()) {
+                for (int32_t child : gltf_node.children) {
+                    oces::gltf::process_node (mg, nodename, model, model.nodes[child], node_xform);
+                }
+            }
+        }
+
+        // Read a mesh from the node named @nodename in gltf file @filename, returning a oces::meshgroup
+        oces::meshgroup read_mesh (const std::string& filename, const std::string& nodename)
+        {
+            oces::meshgroup mg;
+
+            tinygltf::Model model;
+            tinygltf::TinyGLTF loader;
+            std::string err = "";
+            std::string warn = "";
+
+            bool r_loader = loader.LoadASCIIFromFile (&model, &err, &warn, filename);
+            if (!warn.empty()) { std::cerr << "glTF WARNING: " << warn << std::endl; }
+            if (r_loader == false) {
+                std::cerr << "Failed to load GLTF file '" << filename << "' with error '" << err << "'" << std::endl;
+                return mg;
+            }
+
+            // Process nodes (to get the head mesh)
+            auto root_transform = sm::mat<float, 4>::identity();
+            std::vector<int32_t> root_nodes (model.nodes.size(), 1);
+            for (auto& gltf_node : model.nodes) {
+                for (int32_t child : gltf_node.children) { root_nodes[child] = 0; }
+            }
+
+            for (size_t i = 0; i < root_nodes.size(); ++i) {
+                if (!root_nodes[i]) { continue; }
+                auto& gltf_node = model.nodes[i];
+                gltf::process_node (mg, nodename, model, gltf_node, root_transform);
+            }
+            return mg;
+        }
+    }
+
     /*
      * Base class for glTF and CSV readers
      */
@@ -250,10 +433,10 @@ export namespace oces
                     sm::vvec<sm::vec<float, 3>> _orientation;
                     sm::vvec<float> _focal_offset;
                     sm::vvec<float> _diameter;
-                    if (_eye["POSITION"] < sz) { this->get_buffer (model, ommatidialAccessors[_eye["POSITION"]], _position); }
-                    if (_eye["ORIENTATION"] < sz) { this->get_buffer (model, ommatidialAccessors[_eye["ORIENTATION"]], _orientation); }
-                    if (_eye["FOCAL_OFFSET"] < sz) { this->get_buffer (model, ommatidialAccessors[_eye["FOCAL_OFFSET"]], _focal_offset); }
-                    if (_eye["DIAMETER"] < sz) { this->get_buffer (model, ommatidialAccessors[_eye["DIAMETER"]], _diameter); }
+                    if (_eye["POSITION"] < sz) { oces::gltf::get_buffer (model, ommatidialAccessors[_eye["POSITION"]], _position); }
+                    if (_eye["ORIENTATION"] < sz) { oces::gltf::get_buffer (model, ommatidialAccessors[_eye["ORIENTATION"]], _orientation); }
+                    if (_eye["FOCAL_OFFSET"] < sz) { oces::gltf::get_buffer (model, ommatidialAccessors[_eye["FOCAL_OFFSET"]], _focal_offset); }
+                    if (_eye["DIAMETER"] < sz) { oces::gltf::get_buffer (model, ommatidialAccessors[_eye["DIAMETER"]], _diameter); }
                     // Copy them into this->eye (FIXME: What if there are two eyes?)
                     if (_position.size() != _orientation.size()
                         || _position.size() != _focal_offset.size()
@@ -376,153 +559,17 @@ export namespace oces
             for (size_t i = 0; i < root_nodes.size(); ++i) {
                 if (!root_nodes[i]) { continue; }
                 auto& gltf_node = model.nodes[i];
-                this->process_node (model, gltf_node, root_transform);
+                oces::gltf::process_node (this->eye.head_mesh, "head", model, gltf_node, root_transform);
+                std::cout << "eye head_mesh named " << this->eye.head_mesh.name << " has "
+                          << this->eye.head_mesh.indices << " indices\n"
+                          << this->eye.head_mesh.positions << " posns\n"
+                //<< this->eye.head_mesh.normals << " normals\n"
+                          << this->eye.head_mesh.colours.size() << " colours\nand transform:\n"
+                          << this->eye.head_mesh.transform << std::endl;
             }
 
             if (quiet == false) { std::cout << "------\nSuccessfully parsed the glTF\n\n"; }
             this->read_success = true;
-        }
-
-        /**
-         * Copy data from the buffer identified by accessor_idx into the output vvec.
-         *
-         * \tparam T The type of the data elements in output. May be a scalar such as float or double, or a
-         * fixed size data type such as sm::vec<float, 3> or float3
-         *
-         * \param model The initialized (by a tinygltf::TinyGLTF loader) tinygltf model reference.
-         *
-         * \param accessor_idx An integer index for the accessor to the glTF buffer
-         *
-         * \param output The output vvec. This will be resized, then filled with a *copy* of the data held
-         * in the TinyGLTF model.
-         */
-        template<typename T>
-        void get_buffer (const tinygltf::Model& model, const int32_t accessor_idx, std::vector<T>& output)
-        {
-            constexpr bool debug_get_buffer = false;
-
-            if (accessor_idx == -1) { return; }
-
-            const tinygltf::Accessor& gltf_accessor      = model.accessors[accessor_idx];
-            const tinygltf::BufferView& gltf_buffer_view = model.bufferViews[gltf_accessor.bufferView];
-            const int32_t elmt_cmpt_byte_size = tinygltf::GetComponentSizeInBytes(gltf_accessor.componentType);
-            const int32_t cmpts_in_type  = tinygltf::GetNumComponentsInType(gltf_accessor.type);
-
-            if (elmt_cmpt_byte_size == (static_cast<int32_t>(sizeof(T)) / cmpts_in_type)) {
-                output.resize (gltf_accessor.count);
-                // copy data from model.buffers[gltf_buffer_view.buffer].data (vector<unsigned char>) to vvec_of_vec.
-                if constexpr (debug_get_buffer) {
-                    std::cerr << "Memcpy " << gltf_accessor.count * elmt_cmpt_byte_size * cmpts_in_type
-                              << " bytes from accessor index " << accessor_idx << ", buffer view byte offset is " << gltf_buffer_view.byteOffset << "\n";
-                }
-                std::memcpy (output.data(),
-                             model.buffers[gltf_buffer_view.buffer].data.data() + gltf_buffer_view.byteOffset,
-                             gltf_accessor.count * elmt_cmpt_byte_size * cmpts_in_type);
-            } else if (elmt_cmpt_byte_size < (static_cast<int32_t>(sizeof(T)) / cmpts_in_type)) {
-                std::stringstream ee;
-                ee << "Failed to memcpy in get_buffer because elmt_cmpt_byte_size " << elmt_cmpt_byte_size
-                   << " < sizeof(T) = " << static_cast<int32_t>(sizeof(T))
-                   << "\n sizeof(T)/cmpts_in_type = " << (static_cast<int32_t>(sizeof(T)) / cmpts_in_type);
-                throw std::runtime_error (ee.str());
-            } else {
-                std::stringstream ee;
-                ee << "Failed to memcpy in get_buffer!\n cmpts_in_type = " << cmpts_in_type
-                   << "\n elmt_cmpt_byte_size = " <<  elmt_cmpt_byte_size
-                   << "\n sizeof(T) = " << static_cast<int32_t>(sizeof(T))
-                   << "\n sizeof(T)/cmpts_in_type = " << (static_cast<int32_t>(sizeof(T)) / cmpts_in_type);
-                throw std::runtime_error (ee.str());
-            }
-        }
-
-        // Process nodes to read head mesh
-        void process_node (const tinygltf::Model& model, const tinygltf::Node& gltf_node, const sm::mat<float, 4>& parent_matrix)
-        {
-            constexpr bool debug_gltf = true;
-
-            std::cerr << "Process node " << gltf_node.name << std::endl;
-
-            auto translation = sm::mat<float, 4>::identity();
-            if (!gltf_node.translation.empty()) {
-                auto tr = sm::vec<double>{ gltf_node.translation[0], gltf_node.translation[1], gltf_node.translation[2] };
-                sm::vec<float> trf = tr.as<float>();
-                translation.translate (trf);
-            }
-            auto rotation = sm::mat<float, 4>::identity();
-            if (!gltf_node.rotation.empty()) {
-                sm::quaternion<double> q(gltf_node.rotation[3], gltf_node.rotation[0], gltf_node.rotation[1], gltf_node.rotation[2]);
-                rotation.rotate (q);
-            }
-            auto scale = sm::mat<float, 4>::identity();
-            if (!gltf_node.scale.empty()) {
-                scale.scale (sm::vec<double>({ gltf_node.scale[0], gltf_node.scale[1], gltf_node.scale[2] }).as<float>());
-            }
-            auto matrix = sm::mat<float, 4>::identity();
-            if (!gltf_node.matrix.empty()) {
-                for (uint32_t i = 0; i < 16; ++i) { matrix.arr[i] = static_cast<float>(gltf_node.matrix[i]); }
-            }
-            const sm::mat<float, 4> node_xform = parent_matrix * matrix * translation * rotation * scale;
-
-            if (gltf_node.mesh != -1) {
-                const auto& gltf_mesh = model.meshes[gltf_node.mesh];
-                if constexpr (debug_gltf == true) {
-                    std::cerr << "Processing glTF mesh: '" << gltf_mesh.name << "'\n";
-                    std::cerr << "\tNum mesh primitive groups: " << gltf_mesh.primitives.size() << std::endl;
-                }
-                if (gltf_node.name == "head") {
-                    std::cerr << "Have head node; read mesh(es)\n";
-                    for (auto& gltf_primitive : gltf_mesh.primitives) {
-                        if (gltf_primitive.mode != TINYGLTF_MODE_TRIANGLES) { throw std::runtime_error ("Non-triangle primitive"); }
-                        std::cerr << "Have head mesh; reading it\n";
-                        this->eye.head_mesh.name = gltf_mesh.name;
-                        // Indices
-                        {
-                            const tinygltf::Accessor& _accessor = model.accessors[gltf_primitive.indices];
-                            const int32_t elmt_cmpt_byte_size = tinygltf::GetComponentSizeInBytes (_accessor.componentType);
-                            const int32_t cmpts_in_type  = tinygltf::GetNumComponentsInType (_accessor.type);
-                            if (cmpts_in_type != 1) { throw std::runtime_error ("Expect 1 component in type for indices"); }
-                            if (elmt_cmpt_byte_size == 4) {
-                                this->get_buffer<uint32_t> (model, gltf_primitive.indices, this->eye.head_mesh.indices);
-                            } else if (elmt_cmpt_byte_size == 2) {
-                                std::vector<uint16_t> hmi16;
-                                this->get_buffer<uint16_t> (model, gltf_primitive.indices, hmi16);
-                                // copy to head_mesh.indices
-                                this->eye.head_mesh.indices.resize (hmi16.size());
-                                for (uint32_t i = 0; i < hmi16.size(); ++i) { this->eye.head_mesh.indices[i] = hmi16[i]; }
-                            } else {
-                                throw std::runtime_error ("Deal with 1 byte or 8 byte index size");
-                            }
-                        }
-                        this->eye.head_mesh.transform = node_xform;
-                        if constexpr (debug_gltf == true) { std::cerr << "\t\tNum triangles is indices size/3: " << this->eye.head_mesh.indices.size() / 3 << std::endl; }
-                        // Positions
-                        assert (gltf_primitive.attributes.find( "POSITION" ) !=  gltf_primitive.attributes.end());
-                        const int32_t pos_accessor_idx = gltf_primitive.attributes.at ("POSITION");
-                        this->get_buffer<sm::vec<float>> (model, pos_accessor_idx, this->eye.head_mesh.positions);
-                        if constexpr (debug_gltf == true) { std::cerr << "\t\tNum vertices(positions count): " << this->eye.head_mesh.positions.size() << std::endl; }
-
-                        const auto& pos_gltf_accessor = model.accessors[pos_accessor_idx];
-                        sm::vec<double> minvals = { pos_gltf_accessor.minValues[0], pos_gltf_accessor.minValues[1], pos_gltf_accessor.minValues[2] };
-                        sm::vec<double> maxvals = { pos_gltf_accessor.maxValues[0], pos_gltf_accessor.maxValues[1], pos_gltf_accessor.maxValues[2] };
-                        this->eye.head_mesh.object_aabb = sm::interval<sm::vec<float>> (minvals.as<float>(), maxvals.as<float>());
-                        this->eye.head_mesh.world_aabb = sm::interval<sm::vec<float>> ((node_xform * this->eye.head_mesh.object_aabb.min).less_one_dim(),
-                                                                                       (node_xform * this->eye.head_mesh.object_aabb.max).less_one_dim());
-                        // Normals
-                        auto normal_accessor_iter = gltf_primitive.attributes.find ("NORMAL");
-                        if (normal_accessor_iter != gltf_primitive.attributes.end()) {
-                            if constexpr (debug_gltf == true) { std::cerr << "\t\tHas vertex normals: true\n"; }
-                            const int32_t normal_accessor_idx = gltf_primitive.attributes.at ("NORMAL");
-                            this->get_buffer<sm::vec<float>> (model, normal_accessor_idx, this->eye.head_mesh.normals);
-                        }
-                        // omit to read texture coordinates
-                        // omit handling of vertex colours
-                    }
-                }
-
-            } else if (!gltf_node.children.empty()) {
-                for (int32_t child : gltf_node.children) {
-                    this->process_node (model, model.nodes[child], node_xform);
-                }
-            }
         }
     };
 
@@ -540,11 +587,14 @@ export namespace oces
             std::string filename_eye;
             std::string filename_ommatidia;
             std::string filename_rhabdomes;
+            // The head may be provided in a plain gltf file. Read it in along with the CSV files.
+            std::string filename_headgltf;
 
             // File status for each of the filenames above
             std::filesystem::file_status filestatus_eye;
             std::filesystem::file_status filestatus_ommatidia;
             std::filesystem::file_status filestatus_rhabdomes;
+            std::filesystem::file_status filestatus_headgltf;
 
             // Header fields for processing ommatidium table
             std::vector<std::string> ommatidium_header;
@@ -590,11 +640,13 @@ export namespace oces
                 }
 
                 this->filename_oces = this->filename_base + ".gltf";
+                this->filename_headgltf = this->filename_base + "_head.gltf";
 
                 // Get the status of the files
                 this->filestatus_eye = std::filesystem::status (this->filename_eye);
                 this->filestatus_ommatidia = std::filesystem::status (this->filename_ommatidia);
                 this->filestatus_rhabdomes = std::filesystem::status (this->filename_rhabdomes);
+                this->filestatus_headgltf = std::filesystem::status (this->filename_headgltf);
 
                 // Need at least these two
                 if ((std::filesystem::is_regular_file (this->filestatus_eye)
@@ -622,6 +674,13 @@ export namespace oces
                     if (quiet == false) { std::cout << "Construct mirrored eye\n"; }
                     this->eye.construct_mirror_eye();
                 }
+
+                // Read the head gltf if it exists
+                if (std::filesystem::is_regular_file (this->filestatus_headgltf)) {
+                    // head_mesh is an oces::meshgroup
+                    this->eye.head_mesh = oces::gltf::read_mesh (this->filename_headgltf, std::string("head"));
+                }
+
                 if (quiet == false) { std::cout << "------\nSuccessfully parsed the CSV\n\n"; }
                 this->read_success = true;
             }

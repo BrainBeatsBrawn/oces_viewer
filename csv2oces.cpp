@@ -24,6 +24,6 @@ int main (int argc, char** argv)
     // Verify
     oces::csv::write (reader.eye, "./test");
 
-    //wrt.write_gltf (*(reader.get_eye()), reader.filename_oces);
-    oces::write (*(reader.get_eye()), "./test.gltf");
+    // oces::write (*(reader.get_eye()), reader.filename_oces); // when finished
+    oces::write (*(reader.get_eye()), "./test.gltf");           // during testing
 }

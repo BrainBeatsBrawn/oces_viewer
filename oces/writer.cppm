@@ -123,9 +123,7 @@ namespace oces
                 if (have_rhab) { fout_rhab.close(); }
             } else {
                 std::cerr << "Failed to open files (" << omm_filename;
-                if (have_rhab) {
-                    std::cerr << " and " << rhab_filename;
-                }
+                if (have_rhab) { std::cerr << " and " << rhab_filename; }
                 std::cerr << ") for output" << std::endl;
             }
         }
@@ -174,7 +172,9 @@ namespace oces
                  << "        \"OCES_eyes\":{\n"
                  << "          \"head\":true\n"
                  << "        }\n"
-                 << "      }\n"
+                 << "      },\n"
+                 << "      \"translation\" : " << e.head_mesh.transform.translation().str_mat() << ",\n"
+                 << "      \"scale\" : " << e.head_mesh.transform.scaling_vec().str_mat()
                  << "    },\n";
         }
         fout << "    {\n";
@@ -207,15 +207,15 @@ namespace oces
             // FIXME: Add primitives to this...
             fout << "  \"meshes\" : [\n"
                  << "  {\n"
-                 << "    \"name\" : \"head-mask-mesh\",\n"
+                 << "    \"name\" : \"head-mesh\",\n"
                  << "    \"primitives\" : [\n"
                  << "    {\n"
                  << "      \"attributes\" : {\n"
-                 << "        \"POSITION\" : 0,\n"
-                 << "        \"NORMAL\" : 1,\n"
-                 << "        \"TEXCOORD_0\" : 2\n"
-                 << "      }\n"
-                 << "      \"indices\" : 3\n" // 3 or whatever. Figure out
+                 << "        \"POSITION\" : 6,\n"
+                 << "        \"NORMAL\" : 7,\n"
+                 << "        \"TEXCOORD_0\" : 0\n"
+                 << "      },\n"
+                 << "      \"indices\" : 5,\n"
                  << "      \"material\" : 0\n"
                  << "    }\n"
                  << "    ]\n"
@@ -358,11 +358,11 @@ namespace oces
         // glTF accessors
         fout << "  \"accessors\" : [\n";
 
+        std::uint32_t index = 0;
         fout << "    { "
-             << "\"bufferView\" : " << 0 << ", "
+             << "\"bufferView\" : " << index++ << ", "
              << "\"$comment\" : \"ommatidial lens positions\",\n"
-             << "      \"byteOffset\" : 0, "
-             << "\"componentType\" : 5126, "
+             << "      \"componentType\" : 5126, "
              << "\"type\" : \"VEC3\", "
              << "\"count\" : " << omm_positions.size();
         // vertex position requires max/min to be specified in the gltf format. Not certain it's required for this buffer
@@ -372,10 +372,9 @@ namespace oces
              << " },\n";
 
         fout << "    { "
-             << "\"bufferView\" : " << 1 << ", "
+             << "\"bufferView\" : " << index++ << ", "
              << "\"$comment\" : \"ommatidial lens orientations\",\n"
-             << "      \"byteOffset\" : 0, "
-             << "\"componentType\" : 5126, "
+             << "      \"componentType\" : 5126, "
              << "\"type\" : \"VEC3\", "
              << "\"count\" : " << omm_orientations.size();
         auto omm_orientations_range = omm_orientations.range();
@@ -384,87 +383,158 @@ namespace oces
              << " },\n";
 
         fout << "    { "
-             << "\"bufferView\" : " << 2 << ", "
+             << "\"bufferView\" : " << index++ << ", "
              << "\"$comment\" : \"ommatidial focal offsets\",\n"
-             << "      \"byteOffset\" : 0, "
-             << "\"componentType\" : 5126, "
+             << "      \"componentType\" : 5126, "
              << "\"type\" : \"SCALAR\", "
              << "\"count\" : " << omm_focal_offsets.size()
              << " },\n";
 
         fout << "    { "
-             << "\"bufferView\" : " << 3 << ", "
+             << "\"bufferView\" : " << index++ << ", "
              << "\"$comment\" : \"ommatidial acceptance angles\",\n"
-             << "      \"byteOffset\" : 0, "
-             << "\"componentType\" : 5126, "
+             << "      \"componentType\" : 5126, "
              << "\"type\" : \"SCALAR\", "
              << "\"count\" : " << omm_acceptance_angles.size()
              << " },\n";
 
         fout << "    { "
-             << "\"bufferView\" : " << 4 << ", "
+             << "\"bufferView\" : " << index++ << ", "
              << "\"$comment\" : \"ommatidial lens diameters\",\n"
-             << "      \"byteOffset\" : 0, "
-             << "\"componentType\" : 5126, "
+             << "      \"componentType\" : 5126, "
              << "\"type\" : \"SCALAR\", "
              << "\"count\" : " << omm_diameters.size()
-             << " }\n";
+             << (e.head_mesh.empty() ? " }\n" : " },\n");
 
+        // head mesh accessors
+        if (!e.head_mesh.empty()) {
+            // indices
+            fout << "    { "
+                 << "\"bufferView\" : " << index++ << ", \"$comment\" : \"head mesh indices\",\n      "
+                 << "\"componentType\" : 5125, "
+                 << "\"type\" : \"SCALAR\", "
+                 << "\"count\" : " << e.head_mesh.indices.size()
+                 << "},\n";
+            // vpos
+            fout << "    { "
+                 << "\"bufferView\" : " << index++ << ", \"$comment\" : \"head mesh vertex posns\",\n      "
+                 << "\"componentType\" : 5126, "
+                 << "\"type\" : \"VEC3\", "
+                 << "\"count\" : " << e.head_mesh.positions.size();
+            // vertex position requires max/min to be specified in the gltf format
+            auto positions_range = e.head_mesh.positions.range();
+            fout << ",\n      \"max\" : " << positions_range.max.str_mat() << ", "
+                 << "\"min\" : " << positions_range.min.str_mat()
+                 << " },\n";
+            // vnorm
+            fout << "    { "
+                 << "\"bufferView\" : " << index++ << ", \"$comment\" : \"head mesh vertex normals\",\n      "
+                 << "\"componentType\" : 5126, "
+                 << "\"type\" : \"VEC3\", "
+                 << "\"count\" : " << e.head_mesh.normals.size();
+            // vcol
+            if (!e.head_mesh.colours.empty()) {
+                fout << ",\n    { "
+                     << "\"bufferView\" : " << index++ << ", \"$comment\" : \"head mesh vertex colours\",\n      "
+                     << "\"componentType\" : 5126, "
+                     << "\"type\" : \"VEC3\", "
+                     << "\"count\" : " << e.head_mesh.colours.size()
+                     << "}\n";
+            } else {
+                fout << "}\n";
+            }
+        }
         fout << "  ],\n";
 
         // glTF bufferViews
+        index = 0;
         fout << "  \"bufferViews\" : [\n";
 
         fout << "    { "
-             << "\"buffer\" : " << 0 << ", "
+             << "\"buffer\" : " << index++ << ", "
              << "\"$comment\" : \"ommatidial lens positions\",\n"
              << "      \"byteOffset\" : 0, "
              << "\"byteLength\" : " << bytes_vvecvecs (omm_positions) << ", "
-             << "\"target\" : 34962, "
-             << "\"comment\" : \"positions\" "
+             << "\"target\" : 34962 "
              << " },\n";
 
         fout << "    { "
-             << "\"buffer\" : " << 1 << ", "
+             << "\"buffer\" : " << index++ << ", "
              << "\"$comment\" : \"ommatidial lens orientations\",\n"
              << "      \"byteOffset\" : 0, "
              << "\"byteLength\" : " << bytes_vvecvecs (omm_orientations) << ", "
-             << "\"target\" : 34962, "
-             << "\"comment\" : \"orientations\" "
+             << "\"target\" : 34962 "
              << " },\n";
 
         fout << "    { "
-             << "\"buffer\" : " << 2 << ", "
+             << "\"buffer\" : " << index++ << ", "
              << "\"$comment\" : \"ommatidial focal offsets\",\n"
              << "      \"byteOffset\" : 0, "
              << "\"byteLength\" : " << bytes_vvecfloats (omm_focal_offsets) << ", "
-             << "\"target\" : 34962, "
-             << "\"comment\" : \"focal_offsets\" "
+             << "\"target\" : 34962 "
              << " },\n";
 
         fout << "    { "
-             << "\"buffer\" : " << 3 << ", "
+             << "\"buffer\" : " << index++ << ", "
              << "\"$comment\" : \"ommatidial acceptance angles\",\n"
              << "      \"byteOffset\" : 0, "
              << "\"byteLength\" : " << bytes_vvecfloats (omm_acceptance_angles) << ", "
-             << "\"target\" : 34962, "
-             << "\"comment\" : \"acceptance_angles\" "
+             << "\"target\" : 34962 "
              << " },\n";
 
         fout << "    { "
-             << "\"buffer\" : " << 4 << ", "
+             << "\"buffer\" : " << index++ << ", "
              << "\"$comment\" : \"ommatidial lens diameters\",\n"
              << "      \"byteOffset\" : 0, "
              << "\"byteLength\" : " << bytes_vvecfloats (omm_diameters) << ", "
-             << "\"target\" : 34962, "
-             << "\"comment\" : \"diameters\" "
-             << " }\n";
+             << "\"target\" : 34962 "
+             << (e.head_mesh.empty() ? " }\n" : " },\n");
 
+        // head mesh buffer view
+        if (!e.head_mesh.empty()) {
+            // indices 5
+            fout << "    { "
+                 << "\"buffer\" : " << index++ << ", "
+                 << "\"$comment\" : \"head mesh indices\",\n      "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecuints (e.head_mesh.indices) << ", "
+                 << "\"target\" : 34963 "
+                 << " },\n";
+            // vpos 6
+            fout << "    { "
+                 << "\"buffer\" : " << index++ << ", "
+                 << "\"$comment\" : \"head mesh vertex posns\",\n      "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecvecs (e.head_mesh.positions) << ", "
+                 << "\"target\" : 34962 "
+                 << " },\n";
+            // vnorm 7
+            fout << "    { "
+                 << "\"buffer\" : " << index++ << ", "
+                 << "\"$comment\" : \"head mesh vertex normals\",\n      "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecvecs (e.head_mesh.normals) << ", "
+                 << "\"target\" : 34962 "
+                 << " }";
+            // vcol 8
+            if (!e.head_mesh.colours.empty()) {
+                fout << "\n    { "
+                     << "\"buffer\" : " << index++ << ", "
+                     << "\"$comment\" : \"head mesh vertex colours\",\n      "
+                     << "\"byteOffset\" : 0, "
+                     << "\"byteLength\" : " << bytes_vvecvecs (e.head_mesh.colours) << ", "
+                     << "\"target\" : 34962 "
+                     << " }\n";
+            } else {
+                fout << "\n";
+            }
+        }
         fout << "  ],\n";
 
         // glTF buffers
         fout << "  \"buffers\" : [\n";
 
+        // ommatidial info buffers
         fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (omm_positions) << "\", "
              << "\"byteLength\" : " << bytes_vvecvecs (omm_positions) << "},\n";
         fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (omm_orientations) << "\", "
@@ -474,7 +544,28 @@ namespace oces
         fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecfloats (omm_acceptance_angles) << "\", "
              << "\"byteLength\" : " << bytes_vvecfloats (omm_acceptance_angles) << "},\n";
         fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecfloats (omm_diameters) << "\", "
-             << "\"byteLength\" : " << bytes_vvecfloats (omm_diameters) << "}\n";
+             << "\"byteLength\" : " << bytes_vvecfloats (omm_diameters);
+        fout << (e.head_mesh.empty() ? "}\n" : "},\n");
+
+        // head mesh buffers
+        if (!e.head_mesh.empty()) {
+            // indices
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecuints (e.head_mesh.indices) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecuints (e.head_mesh.indices) << "},\n";
+            // pos
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (e.head_mesh.positions) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecvecs (e.head_mesh.positions) << "},\n";
+            // norm
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (e.head_mesh.normals) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecvecs (e.head_mesh.normals) << "}";
+            // col
+            if (!e.head_mesh.colours.empty()) {
+                fout << ",\n    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (e.head_mesh.colours) << "\", "
+                     << "\"byteLength\" : " << bytes_vvecvecs (e.head_mesh.colours)<< "}\n";
+            } else {
+                fout << "\n";
+            }
+        }
 
         fout << "  ]\n";
     }
@@ -521,6 +612,11 @@ namespace oces
                 throw std::runtime_error ("oces::write_head(): Failed to open file for writing");
             }
 
+            std::string nodename = mg.name; // meshgroup name may have -mesh on it. Strip this off
+            std::string::size_type p = std::string::npos;
+            if ((p = nodename.find ("-mesh")) != std::string::npos) { nodename.erase (p); }
+            if (nodename.empty()) { nodename = "unknown"; }
+
             fout << "{\n"; // JSON start
             gltf_asset (fout, __func__);
             gltf_scenes (fout);
@@ -528,6 +624,7 @@ namespace oces
             fout << "  \"nodes\" : [\n";
             // Just one mesh
             fout << "    { \"mesh\" : " << 0
+                 << ", \"name\" : \"" << nodename << "\""
                  << ", \"translation\" : " << mg.transform.translation().str_mat()
                  << ", \"scale\": " << mg.transform.scaling_vec().str_mat()
                  << " }\n";
@@ -553,7 +650,7 @@ namespace oces
             // indices
             fout << "    { "
                  << "\"bufferView\" : " << 0 << ", "
-                 << "\"byteOffset\" : 0, "
+            //<< "\"byteOffset\" : 0, "
             // 5123 unsigned short, 5121 unsigned byte, 5125 unsigned int, 5126 float:
                  << "\"componentType\" : 5125, "
                  << "\"type\" : \"SCALAR\", "
@@ -562,7 +659,7 @@ namespace oces
             // vpos
             fout << "    { "
                  << "\"bufferView\" : " << 1 << ", "
-                 << "\"byteOffset\" : 0, "
+            //<< "\"byteOffset\" : 0, "
                  << "\"componentType\" : 5126, "
                  << "\"type\" : \"VEC3\", "
                  << "\"count\" : " << mg.positions.size();
@@ -574,7 +671,7 @@ namespace oces
             // vcol
             fout << "    { "
                  << "\"bufferView\" : " << 2 << ", "
-                 << "\"byteOffset\" : 0, "
+            //<< "\"byteOffset\" : 0, "
                  << "\"componentType\" : 5126, "
                  << "\"type\" : \"VEC3\", "
                  << "\"count\" : " << mg.colours.size()
@@ -582,7 +679,7 @@ namespace oces
             // vnorm
             fout << "    { "
                  << "\"bufferView\" : " << 3 << ", "
-                 << "\"byteOffset\" : 0, "
+            //<< "\"byteOffset\" : 0, "
                  << "\"componentType\" : 5126, "
                  << "\"type\" : \"VEC3\", "
                  << "\"count\" : " << mg.normals.size()

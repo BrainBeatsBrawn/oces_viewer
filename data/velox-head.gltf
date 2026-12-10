@@ -55,7 +55,7 @@
 	],
 	"meshes":[
 		{
-			"name":"head-mask-mesh",
+			"name":"head-mesh",
 			"primitives":[
 				{
 					"attributes":{

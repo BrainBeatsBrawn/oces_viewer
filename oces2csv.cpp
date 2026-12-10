@@ -41,7 +41,6 @@ int main (int argc, char** argv)
 
     if (oces_reader.eye.head_mesh.empty() == false) {
         oces::gltf::write_head (oces_reader.eye, filebase + "_head.gltf");
-        std::cout << "Wrote head glTF file " << filebase + "_head.gltf" << std::endl;
     }
 
     return 0;

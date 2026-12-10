@@ -5,11 +5,11 @@
   },
   "scenes" : [ { "nodes" : [ 0 ] } ],
   "nodes" : [
-    { "mesh" : 0, "translation" : [0,0,0], "scale": [9.99999997e-07,9.99999997e-07,9.99999997e-07] }
+    { "mesh" : 0, "name" : "head", "translation" : [0,0,0], "scale": [9.99999997e-07,9.99999997e-07,9.99999997e-07] }
   ],
   "materials" : [ { "doubleSided" : true } ],
   "meshes" : [
-    { "name" : "head-mask-mesh", "primitives" : [ { "attributes" : { "POSITION" : 1, "COLOR_0" : 2, "NORMAL" : 3 }, "indices" : 0, "material": 0 } ] }
+    { "name" : "head-mesh", "primitives" : [ { "attributes" : { "POSITION" : 1, "COLOR_0" : 2, "NORMAL" : 3 }, "indices" : 0, "material": 0 } ] }
   ],
   "accessors" : [
     { "bufferView" : 0, "byteOffset" : 0, "componentType" : 5125, "type" : "SCALAR", "count" : 972},
