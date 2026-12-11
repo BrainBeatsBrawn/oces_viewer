@@ -21,19 +21,8 @@ find_package(HDF5 REQUIRED)
 if(HDF5_FOUND)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${HDF5_DEFINITIONS}")
 endif()
-# include files for graphics
-set(MPLOT_INC_EXTRA ${HDF5_INCLUDE_DIR})
-include_directories(${MPLOT_INC_EXTRA} ${OPENGL_INCLUDE_DIR} ${GLFW3_INCLUDE_DIR} ${FREETYPE_INCLUDE_DIRS})
-# Assuming that you installed mathplot in-tree (i.e. 'next to' yourprog.cpp).
-set(MPLOT_INCLUDE_PATH "${PROJECT_SOURCE_DIR}/extern/mathplot" CACHE PATH "The path to mathplot")
-include_directories(BEFORE ${MPLOT_INCLUDE_PATH})          # Allows mplot/Header.h to be found
-include_directories(BEFORE ${PROJECT_SOURCE_DIR}/extern/maths) # Allows sm/Header.h to be found
-include_directories(BEFORE ${PROJECT_SOURCE_DIR}/extern)   # tinygltf etc
-include_directories(BEFORE ${PROJECT_SOURCE_DIR})          # oces/reader.h
 
-# For viewer programs that use mathplot, we have to compile libglad and libmathplot_fonts
-add_library(glad STATIC ${MPLOT_INCLUDE_PATH}/mplot/glad/gl.c)
-add_library(mplot_fontdata STATIC ${MPLOT_INCLUDE_PATH}/mplot/VisualFaceAsm.cpp)
+set(MPLOT_SOURCE_DIR "${PROJECT_SOURCE_DIR}/extern/mathplot" CACHE PATH "The path to sebsjames/mathplot")
 
 # Include maths module defs
 include(${PROJECT_SOURCE_DIR}/extern/maths/cmake/module_definitions.cmake)
@@ -45,16 +34,24 @@ setup_module_variables_for_mathplot (${PROJECT_SOURCE_DIR}/extern/mathplot ${PRO
 include(${PROJECT_SOURCE_DIR}/cmake/module_definitions.cmake)
 setup_module_variables_for_oces_viewer (${PROJECT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/extern/maths ${PROJECT_SOURCE_DIR}/extern/maths_hdf)
 
+# For viewer programs that use mathplot, we have to compile libglad and libmathplot_fonts
+add_library(glad STATIC ${MPLOT_SOURCE_DIR}/mplot/glad/gl.c)
+target_include_directories(glad AFTER PRIVATE ${MPLOT_SOURCE_DIR})
+
+add_library(mplot_fontdata STATIC ${MPLOT_SOURCE_DIR}/mplot/VisualFaceAsm.cpp)
+target_include_directories(mplot_fontdata AFTER PRIVATE ${MPLOT_SOURCE_DIR})
+
 set(OCES_VM_MODULES
-  ${MPLOT_INCLUDE_PATH}/mplot/SphereVisual.cppm
-  ${MPLOT_INCLUDE_PATH}/mplot/ColourBarVisual.cppm
-  ${MPLOT_INCLUDE_PATH}/mplot/QuiverVisual.cppm
-  ${MPLOT_INCLUDE_PATH}/mplot/HexGridVisual.cppm
-  ${MPLOT_INCLUDE_PATH}/mplot/PlaneVisual.cppm
-  ${MPLOT_INCLUDE_PATH}/mplot/VectorVisual.cppm
-  ${MPLOT_INCLUDE_PATH}/mplot/ScatterVisual.cppm
-  ${MPLOT_INCLUDE_PATH}/mplot/BezCurvePathVisual.cppm
-  ${SM_JCV_MODULES}
+  ${MPLOT_SOURCE_DIR}/mplot/TxtVisual.cppm
+  ${MPLOT_SOURCE_DIR}/mplot/VerticesVisual.cppm
+  ${MPLOT_SOURCE_DIR}/mplot/SphereVisual.cppm
+  ${MPLOT_SOURCE_DIR}/mplot/ColourBarVisual.cppm
+  ${MPLOT_SOURCE_DIR}/mplot/QuiverVisual.cppm
+  ${MPLOT_SOURCE_DIR}/mplot/HexGridVisual.cppm
+  ${MPLOT_SOURCE_DIR}/mplot/PlaneVisual.cppm
+  ${MPLOT_SOURCE_DIR}/mplot/VectorVisual.cppm
+  ${MPLOT_SOURCE_DIR}/mplot/ScatterVisual.cppm
+  ${MPLOT_SOURCE_DIR}/mplot/BezCurvePathVisual.cppm
   # Craysim provides the EyeVisual
   ${PROJECT_SOURCE_DIR}/extern/craysim/modules/compoundray/Ommatidium.cppm
   ${PROJECT_SOURCE_DIR}/extern/craysim/modules/compoundray/ommatidia_datamodel.cppm
@@ -74,12 +71,39 @@ target_sources(oces_viewer
   PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${PROJECT_SOURCE_DIR}
   FILES ${OCES_VIEWER_MODULES}
 )
+target_include_directories(oces_viewer AFTER PRIVATE
+  ${HDF5_INCLUDE_DIR} ${OPENGL_INCLUDE_DIR} ${GLFW3_INCLUDE_DIR} ${FREETYPE_INCLUDE_DIRS}
+  ${PROJECT_SOURCE_DIR}/extern
+  ${PROJECT_SOURCE_DIR}/extern/mathplot
+)
 target_link_libraries(oces_viewer OpenGL::GL Freetype::Freetype glfw glad ${HDF5_LIBRARIES} mplot_fontdata)
 
 # OCES format to compound-ray format (text output)
 add_executable(oces2cray oces2cray.cpp)
 target_sources(oces2cray
   PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${PROJECT_SOURCE_DIR}
-  FILES ${OCES_READER_MODULES}
+  FILES ${OCES_READER_MODULES} ${OCES_WRITER_MODULES}
+)
+target_include_directories(oces2cray AFTER PRIVATE
+  ${HDF5_INCLUDE_DIR}
+  ${PROJECT_SOURCE_DIR}/extern
 )
 target_link_libraries(oces2cray ${HDF5_LIBRARIES})
+
+# OCES format to CSV files
+add_executable(oces2csv oces2csv.cpp)
+target_sources(oces2csv
+  PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${PROJECT_SOURCE_DIR}
+  FILES ${OCES_READER_MODULES} ${OCES_WRITER_MODULES}
+)
+target_include_directories(oces2csv AFTER PRIVATE ${HDF5_INCLUDE_DIR} ${PROJECT_SOURCE_DIR}/extern)
+target_link_libraries(oces2csv ${HDF5_LIBRARIES})
+
+# CSV files to OCES format
+add_executable(csv2oces csv2oces.cpp)
+target_sources(csv2oces
+  PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${PROJECT_SOURCE_DIR}
+  FILES ${OCES_READER_MODULES} ${OCES_WRITER_MODULES}
+)
+target_include_directories(csv2oces AFTER PRIVATE ${HDF5_INCLUDE_DIR} ${PROJECT_SOURCE_DIR}/extern)
+target_link_libraries(csv2oces ${HDF5_LIBRARIES})

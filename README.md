@@ -1,5 +1,11 @@
 # oces_viewer
 
+![Windows 25 build test](https://github.com/BrainBeatsBrawn/oces_viewer/actions/workflows/windows-cmakevstudio-2025.yml/badge.svg)
+![Mac OS homebrew clang build test](https://github.com/BrainBeatsBrawn/oces_viewer/actions/workflows/mac-cmakeninja-clang.yml/badge.svg)
+![Ubuntu clang 20 build test](https://github.com/BrainBeatsBrawn/oces_viewer/actions/workflows/ubuntu-cmakeninja-clang20.yml/badge.svg)
+![Ubuntu clang 22 build test](https://github.com/BrainBeatsBrawn/oces_viewer/actions/workflows/ubuntu-cmakeninja-clang22.yml/badge.svg)
+![Ubuntu gcc 15 build test](https://github.com/BrainBeatsBrawn/oces_viewer/actions/workflows/ubuntu-cmakeninja-gcc15.yml/badge.svg)
+
 This repository provides a (draft) library module `oces::reader` and a couple of programs for reading Open Compound Eye Standard (OCES) files.
 Open Compound Eye Standard was created by Blayze Millward during his PhD work with Mike Mangan at The University of Sheffield.
 This reader does not yet provide a full implementation of the [draft standard](https://github.com/BrainBeatsBrawn/open-compound-eye-standard), which is described in Blayze's [thesis](https://etheses.whiterose.ac.uk/id/eprint/37113/).

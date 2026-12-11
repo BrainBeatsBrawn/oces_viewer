@@ -1,0 +1,17 @@
+Property,Type,Uncertainty
+position,unknown,0
+orientation,unknown,0
+diameter,unknown,0
+focal_offset,unknown,0
+acceptance_angle,unknown,0
+most_responsive_wavelength,unknown,0
+
+Mirror_param,Value
+mirrorplane_0_origin,0 0 0
+mirrorplane_0_normal,1 0 0
+
+Metadatum,Value
+species,Cataglyphis Velox
+name,Sample 1
+length_units,m
+creationDatetime,2026-05-13 19:56:00.000000000

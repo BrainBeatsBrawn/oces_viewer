@@ -6,6 +6,7 @@
 #include <string>
 
 import oces.reader;
+import oces.writer;
 
 namespace local
 {
@@ -37,13 +38,15 @@ int main (int argc, char** argv)
     local::stripFileSuffix (filebase);
 
     std::string fileeye = filebase + ".eye";
-    oces_reader.eye.output_compound_ray_csv (fileeye);
+    oces::csv::write_compound_ray (oces_reader.eye, fileeye);
+    std::cout << "Wrote eye file " << fileeye << std::endl;
 
     if (argc > 2) {
         std::string harg = std::string(argv[2]);
         if (harg == std::string("-6")) {
             oces_reader.setup_hexeye (1.0f);
             oces_reader.heye.save (filebase);
+            std::cout << "Wrote hex-equivalent eye file " << filebase << ".heye" << std::endl;
         }
     }
 
