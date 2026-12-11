@@ -20,6 +20,7 @@ import mplot.vectorvisual;
 import mplot.scattervisual;
 import mplot.hexgridvisual;
 import mplot.txtvisual;
+import mplot.verticesvisual;
 import mplot.bezcurvepathvisual;
 import craysim.compoundray.eyevisual;
 import sm.flags;
@@ -38,8 +39,8 @@ enum class viewopts : std::uint32_t
     show_text,
     show_hexequiv,      // show the hex-equivalent constructions at the origin for debug
     show_hexequiv_mirr, // show the mirror of the hex-equiv constructions
-    show_voronoi,       // show voronoi constructions at the origin for debug
-    show_voronoi_mirr,  // show mirror eye voronoi constructions at the origin for debug
+    show_eye_mesh,      // The Voronoi eye_mesh and its mirror, if available
+    show_ommatidial_spheres,
     needs_update
 };
 
@@ -50,6 +51,8 @@ struct OcesVisual final : public mplot::Visual<>
     OcesVisual(int width, int height, const std::string & title) : mplot::Visual<>(width, height, title) {}
     // Boolean flags for what we want to have visible
     sm::flags<viewopts> view_options;
+    // An alpha for the eyevisual only
+    float eyevisual_alpha = 1.0f;
     // Centre of the projection sphere
     sm::vec<float> pscentre = { 0, 0, 0 };
     // How far to move sphere with each key press
@@ -68,8 +71,7 @@ struct OcesVisual final : public mplot::Visual<>
 
 protected:
     // Add our key event handling in this extension of mplot::Visual::key_callback_extra
-    void key_callback_extra ([[maybe_unused]] int key, [[maybe_unused]] int scancode,
-                             [[maybe_unused]] int action, [[maybe_unused]] int mods) override
+    void key_callback_extra (int key, int /* scancode */, int action, int /* mods */) override
     {
         if (key == mplot::key::v && action == mplot::keyaction::press) { this->view_options.flip (viewopts::show_fov); }
         if (key == mplot::key::f && action == mplot::keyaction::press) { this->view_options.flip (viewopts::show_proj_fov); }
@@ -78,6 +80,10 @@ protected:
         if (key == mplot::key::y && action == mplot::keyaction::press) { this->view_options.flip (viewopts::show_rays); }
         if (key == mplot::key::i && action == mplot::keyaction::press) { this->view_options.flip (viewopts::show_head); }
         if (key == mplot::key::z && action == mplot::keyaction::press) { this->view_options.flip (viewopts::show_origin); }
+        if (key == mplot::key::x && action == mplot::keyaction::press) { this->view_options.flip (viewopts::show_hexequiv); }
+        if (key == mplot::key::c && action == mplot::keyaction::press) { this->view_options.flip (viewopts::show_hexequiv_mirr); }
+        if (key == mplot::key::e && action == mplot::keyaction::press) { this->view_options.flip (viewopts::show_eye_mesh); }
+        if (key == mplot::key::r && action == mplot::keyaction::press) { this->view_options.flip (viewopts::show_ommatidial_spheres); }
 
         if (key == mplot::key::left && action == mplot::keyaction::press) {
             pscentre[2] -= psinc; // -z
@@ -138,6 +144,7 @@ craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oce
 
     // Set a fixed colour for eye mesh
     oces_eye->eye_mesh.single_colour = {0.745f, 0.022f, 0.182f};
+    oces_eye->mirror_eye_mesh.single_colour = {0.245f, 0.022f, 0.782f};
 
     auto eyevm = std::make_unique<craysim::compoundray::EyeVisual<>> (sm::vec<>{}, ommatidiaColours, ommatidia);
     eyevm->set_parent (v.get_id());
@@ -176,12 +183,11 @@ craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oce
     eyevm->border_width = 100 * std::numeric_limits<float>::epsilon();
     eyevm->show_fov = v.view_options.test (viewopts::show_fov);
     eyevm->pre_set_cone_length (0.005f);
+    // To be a separate model, too
     if (v.view_options.test (viewopts::show_head)) {
         eyevm->addMeshgroup (*reinterpret_cast<mplot::meshgroup*>(&oces_eye->head_mesh));
-        if (oces_eye->eye_mesh.empty() == false) {
-            eyevm->addMeshgroup (*reinterpret_cast<mplot::meshgroup*>(&oces_eye->eye_mesh));
-        }
     }
+    eyevm->setAlpha (v.eyevisual_alpha);
     eyevm->finalize();
 
     craysim::compoundray::EyeVisual<>* _ep = v.addVisualModel (eyevm);
@@ -194,13 +200,13 @@ int main (int argc, char** argv)
 {
     args::ArgumentParser ap ("OCES viewer", "Have a nice day.");
 
-    args::ValueFlag<std::string> a_fname  (ap, "filepath", "path/to/oces_file.gltf",       {'f'});
-    args::ValueFlag<float>       a_psrad  (ap, "radius",   "The projection sphere radius (numeric value)", {'r'});
-    args::ValueFlag<std::string> a_centre (ap, "centre",   "The projection sphere centre (comma separated coordinates)", {'c'});
-    args::ValueFlag<std::string> a_psrax (ap, "psrax",   "The projection sphere rotation axis (comma separated coordinates)", {'x'});
-    args::ValueFlag<std::string> a_2dshift (ap, "twodshift",   "A translation of the 2d right eye (comma separated coordinates, mirrored for left eye)", {'d'});
-    args::ValueFlag<float>       a_psr  (ap, "psr",   "The projection sphere rotation radians (numeric value)", {'o'});
-    args::ValueFlag<std::string> a_proj (ap, "proj",   "The projection type (equirectangular, mercator or cassini)", {'p'});
+    args::ValueFlag<std::string> a_fname   (ap, "filepath", "path/to/oces_file.gltf", {'f'});
+    args::ValueFlag<float>       a_psrad   (ap, "radius", "The projection sphere radius (numeric value)", {'r'});
+    args::ValueFlag<std::string> a_centre  (ap, "centre", "The projection sphere centre (comma separated coordinates)", {'c'});
+    args::ValueFlag<std::string> a_psrax   (ap, "psrax", "The projection sphere rotation axis (comma separated coordinates)", {'x'});
+    args::ValueFlag<std::string> a_2dshift (ap, "twodshift", "A translation of the 2d right eye (comma separated coordinates, mirrored for left eye)", {'d'});
+    args::ValueFlag<float>       a_psr  (ap, "psr", "The projection sphere rotation radians (numeric value)", {'o'});
+    args::ValueFlag<std::string> a_proj (ap, "proj", "The projection type (equirectangular, mercator or cassini)", {'p'});
     args::Flag a_fov (ap, "fov", "Show field of view with acceptance angle cones", {'v', "fov"});
     args::Flag a_verbose (ap, "verbose", "Print ommatidial positions and orientations to stdout", {'V', "verbose"});
     args::Flag a_hidemirror (ap, "hidemirror", "Hide the mirrored eye", {'H', "hidemirror"});
@@ -298,8 +304,6 @@ int main (int argc, char** argv)
     // A couple of view options not available at cmd line
     v.view_options.set (viewopts::show_hexequiv, true);
     v.view_options.set (viewopts::show_hexequiv_mirr, false);
-    v.view_options.set (viewopts::show_voronoi, true);
-    v.view_options.set (viewopts::show_voronoi_mirr, false);
 
     // We read the information from the eye file into a vector of Ommatidium objects.  Ommatidium is
     // defined in "cameras/CompoundEyeDataTypes.h" in compound ray, mplot::Ommatidium is a
@@ -414,6 +418,12 @@ int main (int argc, char** argv)
     auto tvp = v.addVisualModel (tv);
     tvp->setHide (v.view_options.test (viewopts::show_text) == true);
 
+    mplot::ScatterVisual<float>* hex_sv_p = nullptr;
+    mplot::ScatterVisual<float>* hex_sv_cent_p = nullptr;
+    mplot::HexGridVisual<float>* hex_hgv_p = nullptr;
+    mplot::HexGridVisual<float>* hex_hgv_mirr_p = nullptr;
+    mplot::BezCurvePathVisual<float, 3>* hex_bcv_p = nullptr;
+
     if (a_hexy) {
         // Draw objects used to convert to hexgrid
 
@@ -444,7 +454,7 @@ int main (int argc, char** argv)
         sv->finalize();
         sv->scaleViewMatrix (1000.0f); // Tiny ant eyes are scaled by a big factor to be in more useable model units
         sv->setAlpha (0.5f);
-        auto hex_sv_p = v.addVisualModel (sv);
+        hex_sv_p = v.addVisualModel (sv);
         hex_sv_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
 
         // Just the central omms
@@ -466,7 +476,7 @@ int main (int argc, char** argv)
         sv->cm.setType (mplot::ColourMapType::Plasma);
         sv->finalize();
         sv->scaleViewMatrix (1000.0f);
-        auto hex_sv_cent_p = v.addVisualModel (sv);
+        hex_sv_cent_p = v.addVisualModel (sv);
         hex_sv_cent_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
 
         // Add a HexGridVisual to display the computed HexGrid next to the eye plane coordinates
@@ -478,7 +488,7 @@ int main (int argc, char** argv)
         hgv->hexVisMode = mplot::HexVisMode::HexInterp;
         hgv->finalize();
         hgv->scaleViewMatrix (1000.0f);
-        auto hex_hgv_p = v.addVisualModel (hgv);
+        hex_hgv_p = v.addVisualModel (hgv);
         hex_hgv_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
 
         // Show the boundary that we found
@@ -491,7 +501,7 @@ int main (int argc, char** argv)
         bcpv->width = bcpv->step / 5.0f;
         bcpv->finalize();
         bcpv->scaleViewMatrix (1000.0f);
-        auto hex_bcv_p = v.addVisualModel (bcpv);
+        hex_bcv_p = v.addVisualModel (bcpv);
         hex_bcv_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
 
         // Add a HexGridVisual to display the mirror-eye's hexgrid
@@ -502,10 +512,43 @@ int main (int argc, char** argv)
         hgv->hexVisMode = mplot::HexVisMode::HexInterp;
         hgv->finalize();
         hgv->scaleViewMatrix (1000.0f);
-        auto hex_hgv_mirr_p = v.addVisualModel (hgv);
+        hex_hgv_mirr_p = v.addVisualModel (hgv);
         hex_hgv_mirr_p->setHide (v.view_options.test (viewopts::show_hexequiv_mirr) == false);
 
     } // end of constructions used to generate hexeye
+
+    // If in show-the-mesh mode add these:
+    mplot::VerticesVisual<>* eye_mesh_ptr = nullptr;
+    if (p_oces_reader->eye.eye_mesh.empty() == false) {
+        auto emgv1 = std::make_unique<mplot::VerticesVisual<>> (*reinterpret_cast<mplot::meshgroup*>(&p_oces_reader->eye.eye_mesh));
+        emgv1->set_parent (v.get_id());
+        emgv1->finalize();
+        emgv1->prescaleViewMatrix (1000.0f);
+        eye_mesh_ptr = v.addVisualModel (emgv1);
+    }
+    mplot::VerticesVisual<>* mirr_eye_mesh_ptr = nullptr;
+    if (p_oces_reader->eye.mirror_eye_mesh.empty() == false) {
+        auto emgv2 = std::make_unique<mplot::VerticesVisual<>> (*reinterpret_cast<mplot::meshgroup*>(&p_oces_reader->eye.mirror_eye_mesh));
+        emgv2->set_parent (v.get_id());
+        emgv2->finalize();
+        emgv2->prescaleViewMatrix (1000.0f);
+        mirr_eye_mesh_ptr = v.addVisualModel (emgv2);
+    }
+
+    sm::vvec<sm::vec<float>> omm_posns (p_oces_reader->eye.ommatidia.size());
+    for (std::uint32_t i = 0; i < omm_posns.size(); ++i) {
+        omm_posns[i] = p_oces_reader->eye.ommatidia[i].position;
+    }
+    auto osv = std::make_unique<mplot::ScatterVisual<float>> (sm::vec<>{});
+    osv->set_parent (v.get_id());
+    osv->setDataCoords (&omm_posns);
+    osv->radiusFixed = 0.000002f;
+    osv->cm.setType (mplot::ColourMapType::Jet);
+    osv->finalize();
+    osv->scaleViewMatrix (1000.0f);
+    osv->setAlpha (0.8f);
+    auto tsph_p = v.addVisualModel (osv);
+    tsph_p->setHide (v.view_options.test (viewopts::show_ommatidial_spheres) == false);
 
     auto aar = peye->acceptance_angle_range();
     std::cout << "Acceptance angle range: "
@@ -534,7 +577,25 @@ int main (int argc, char** argv)
             qvhp_v->setHide (v.view_options.test (viewopts::show_proj_fov) == false);
             cbvp->setHide (v.view_options.test (viewopts::show_fov) == true);
             oces_origin->setHide (v.view_options.test (viewopts::show_origin) == false);
+            if (hex_sv_p != nullptr) {
+                hex_sv_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
+                hex_sv_cent_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
+                hex_hgv_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
+                hex_bcv_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
+            }
+            if (hex_hgv_mirr_p != nullptr) {
+                hex_hgv_mirr_p->setHide (v.view_options.test (viewopts::show_hexequiv_mirr) == false);
+            }
+            eye_mesh_ptr->setHide (v.view_options.test (viewopts::show_eye_mesh) == false);
+            mirr_eye_mesh_ptr->setHide (v.view_options.test (viewopts::show_eye_mesh) == false);
+            tsph_p->setHide (v.view_options.test (viewopts::show_ommatidial_spheres) == false);
             // Everything else is part of eyevm.
+            if (v.view_options.test (viewopts::show_eye_mesh) == false) {
+                v.eyevisual_alpha = 1.0f;
+            } else {
+                // when we show the eye mesh, reduce the alpha of the eyevisual
+                v.eyevisual_alpha = 0.3f;
+            }
             ep = make_eye_model (v, p_oces_reader->get_eye(), ommatidia.get(), &ommatidiaColours, ep);
             last_view_options = v.view_options;
         }

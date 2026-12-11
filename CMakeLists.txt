@@ -43,6 +43,7 @@ target_include_directories(mplot_fontdata AFTER PRIVATE ${MPLOT_SOURCE_DIR})
 
 set(OCES_VM_MODULES
   ${MPLOT_SOURCE_DIR}/mplot/TxtVisual.cppm
+  ${MPLOT_SOURCE_DIR}/mplot/VerticesVisual.cppm
   ${MPLOT_SOURCE_DIR}/mplot/SphereVisual.cppm
   ${MPLOT_SOURCE_DIR}/mplot/ColourBarVisual.cppm
   ${MPLOT_SOURCE_DIR}/mplot/QuiverVisual.cppm

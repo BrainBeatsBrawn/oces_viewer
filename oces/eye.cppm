@@ -182,6 +182,15 @@ export namespace oces
         right
     };
 
+    enum class length_unit : std::uint8_t
+    {
+        unset,
+        nm, // nanometers
+        um, // micrometers
+        mm, // millimeters
+        m   // meters. If unset, use this.
+    };
+
     // The OCES eye contains the actual data about the ommatidia in the eye (along with an optional
     // head mesh and mirrors). It contains all the information required to re-generate the gltf
     struct eye
@@ -189,6 +198,9 @@ export namespace oces
         std::string name = {};    // e.g. sample1
         std::string species = {}; // e.g. Catalyphis velox
         std::chrono::time_point<std::chrono::system_clock> creation_date_time_utc;
+
+        // To deal with different units.
+        oces::length_unit units = oces::length_unit::m;
 
         // A compound eye consists of many ommatidia
         std::vector<ommatidium> ommatidia = {};
@@ -249,6 +261,7 @@ export namespace oces
 
         // From positions, generate an eye mesh model to show the physical shape
         oces::meshgroup eye_mesh;
+        oces::meshgroup mirror_eye_mesh;
 
         // Ready to be used?
         bool ready = false;
@@ -287,6 +300,21 @@ export namespace oces
             std::stringstream dss;
             dss << this->creation_date_time_utc;
             return dss.str();
+        }
+
+        void set_length_unit (const std::string& u)
+        {
+            if (u == "M" || u == "m") {
+                this->units = oces::length_unit::m;
+            } else if (u == "MM" || u == "mm") {
+                this->units = oces::length_unit::mm;
+            } else if (u == "UM" || u == "um") {
+                this->units = oces::length_unit::um;
+            } else if (u == "NM" || u == "nm") {
+                this->units = oces::length_unit::nm;
+            } else {
+                std::cerr << "Invalid length unit string '" << u << "', length units remains unchanged.\n";
+            }
         }
 
         // Does this eye have any ommatidia specified?
@@ -563,13 +591,8 @@ export namespace oces
                 return;
             }
 
-            // We need double precision to compute a voronoi mesh
+            // Use double precision for the mesh to be safe from precision issues
             sm::jcv::manager<double> vorman;
-            vorman.border_width = 0.001; // FIXME how to set this?
-
-            //
-            // I already do the plane thing for hex 3d, so can use that to get a triangularization, right?
-            //
 
             // Copy 3D points to 2D
             sm::vvec<sm::vec<double, 2>> coords2 (this->eye_plane_coordinates.size());
@@ -581,14 +604,13 @@ export namespace oces
             auto bnd2centr = sm::algo::centroid (coords2);
             // Find convex hull
             sm::vvec<sm::vec<double, 2>> bnd2 = sm::geometry::graham_scan (coords2);
-            std::vector<sm::vec<double>> boundary(bnd2.size());
+            std::vector<sm::vec<double>> boundary (bnd2.size());
             // Copy 2D to 3D boundary
             for (std::uint32_t i = 0; i < bnd2.size(); ++i) {
                 boundary[i] = bnd2[i].plus_one_dim();
                 // Add border
                 sm::vec<double, 2> brd = bnd2[i] - bnd2centr; // border vector from centroid to point
-                brd.renormalize();
-                brd *= 0.1f;
+                brd *= 0.02f;
                 boundary[i] += brd.plus_one_dim();
             }
             vorman.diagram_generate (dcoords, boundary);
@@ -603,6 +625,15 @@ export namespace oces
             }
 
             this->voronoi_2point5 (vorman);
+
+            // Now apply the transformation to get the eye mesh back to the right location (that is, not centred on the origin)
+            this->eye_mesh.transform = this->eye_plane.eye_to_oces;
+
+            if (!this->mirrors.empty()) {
+                // Finally, copy into another mesh for the mirror eye
+                this->mirror_eye_mesh = this->eye_mesh;
+                this->mirror_eye_mesh.transform = this->mirrors[0] * this->eye_plane.eye_to_oces;
+            }
         }
 
         // Need a vec comparison function for a std::set of sm::vec or a std::map with a sm::vec key. See:
@@ -612,7 +643,7 @@ export namespace oces
             static constexpr std::int32_t n_epsilons = 0;
             bool operator()(sm::vec<double> a, sm::vec<double> b) const
             {
-                return a.lexical_lessthan_beyond_epsilon(b, n_epsilons);
+                return a.lexical_lessthan_beyond_epsilon (b, n_epsilons);
             }
         };
 
@@ -641,8 +672,8 @@ export namespace oces
                 while (edge_1) {
 
                     // Set z to 0. Should be done in jcvoronoi, but haven't found out how
-                    edge_1->pos[0][2] = 0.0f;
-                    edge_1->pos[1][2] = 0.0f;
+                    edge_1->pos[0][2] = 0.0;
+                    edge_1->pos[1][2] = 0.0;
 
                     edge_2 = edge_1->next ? edge_1->next : edge_first;
                     // edge_0 already set
@@ -689,8 +720,8 @@ export namespace oces
                 sm::jcv::graphedge<double>* edge_1 = site->edges; // The very first edge
                 while (edge_1) {
                     // For each edge, set z from the map
-                    double zsum0 = 0.0f;
-                    double zsum1 = 0.0f;
+                    double zsum0 = 0.0;
+                    double zsum1 = 0.0;
                     try {
                         zsum0 = edge_end_zsums.at(edge_1->pos[0]);
                     } catch (const std::out_of_range& e) {
@@ -716,7 +747,7 @@ export namespace oces
                 const sm::jcv::site<double>* site = &sites[i];
                 const sm::jcv::graphedge<double>* e = site->edges;
                 while (e) {
-                    this->compute_triangle (site->p, e->pos[0], e->pos[1]);
+                    this->compute_triangle (site->p, e->pos[0], e->pos[1], this->eye_mesh, this->eye_plane_orientation[i]);
                     e = e->next;
                 }
             }
@@ -726,28 +757,50 @@ export namespace oces
             }
         }
 
-        //! Compute a triangle from 3 arbitrary corners, and add to eye_mesh variables
-        void compute_triangle (sm::vec<double> c1, sm::vec<double> c2, sm::vec<double> c3)
+        //! Compute a triangle from 3 arbitrary corners, and add to the meshgroup @mg. Provide a
+        //! normal vector nrm
+        void compute_triangle (sm::vec<double> c1, sm::vec<double> c2, sm::vec<double> c3,
+                               oces::meshgroup& mg, sm::vec<float> nrm)
         {
-            // v is the face normal
+            // Push corner vertices
+            mg.positions.push_back (c1.template as<float>());
+            mg.positions.push_back (c2.template as<float>());
+            mg.positions.push_back (c3.template as<float>());
+            // Normals
+            nrm.renormalize();
+            for (std::uint32_t i = 0; i < 3u; ++i) {
+                this->eye_mesh.normals.push_back (nrm);
+            }
+            std::uint32_t idx = 0u;
+            if (!this->eye_mesh.indices.empty()) { idx = this->eye_mesh.indices.back() + 1u; }
+            mg.indices.push_back (idx++);
+            mg.indices.push_back (idx++);
+            mg.indices.push_back (idx++);
+        }
+
+        void compute_triangle (sm::vec<double> c1, sm::vec<double> c2, sm::vec<double> c3, oces::meshgroup& mg)
+        {
             sm::vec<double> u1 = c1 - c2;
             sm::vec<double> u2 = c2 - c3;
+            // v is the face normal
             sm::vec<double> v = u1.cross (u2);
             sm::vec<float> vf = v.template as<float>();
 
-            v.renormalize();
+            vf.renormalize();
             // Push corner vertices
-            this->eye_mesh.positions.push_back (c1.template as<float>());
-            this->eye_mesh.positions.push_back (c2.template as<float>());
-            this->eye_mesh.positions.push_back (c3.template as<float>());
-            // Colours/normals
-            for (std::uint32_t i = 0; i < 3u; ++i) { this->eye_mesh.normals.push_back (vf); }
+            mg.positions.push_back (c1.template as<float>());
+            mg.positions.push_back (c2.template as<float>());
+            mg.positions.push_back (c3.template as<float>());
+            // Normals
+            for (std::uint32_t i = 0; i < 3u; ++i) {
+                this->eye_mesh.normals.push_back (vf);
+            }
 
             std::uint32_t idx = 0u;
-            if (!this->eye_mesh.indices.empty()) { idx = this->eye_mesh.indices.back(); }
-            this->eye_mesh.indices.push_back (idx++);
-            this->eye_mesh.indices.push_back (idx++);
-            this->eye_mesh.indices.push_back (idx++);
+            if (!this->eye_mesh.indices.empty()) { idx = this->eye_mesh.indices.back() + 1u; }
+            mg.indices.push_back (idx++);
+            mg.indices.push_back (idx++);
+            mg.indices.push_back (idx++);
         }
 
         // Make the mirror eye by reflecting the positions, orientations (etc), appending new values onto this->position, etc.
