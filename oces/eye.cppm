@@ -295,7 +295,7 @@ export namespace oces
             return date_set;
         }
 
-        std::string get_creation_date_str() const
+        std::string creation_date_str() const
         {
             std::stringstream dss;
             dss << this->creation_date_time_utc;
@@ -317,7 +317,7 @@ export namespace oces
             }
         }
 
-        std::int32_t get_length_units_exponent() const
+        std::int32_t length_units_exponent() const
         {
             std::int32_t exponent = 1;
             if (this->units == oces::length_units::m) {
@@ -330,6 +330,21 @@ export namespace oces
                 exponent = -9;
             }
             return exponent;
+        }
+
+        std::string length_units_str() const
+        {
+            std::string s = "unset";
+            if (this->units == oces::length_units::m) {
+                s = "m";
+            } else if (this->units == oces::length_units::mm) {
+                s = "mm";
+            } else if (this->units == oces::length_units::um) {
+                s = "um";
+            } else if (this->units == oces::length_units::nm) {
+                s = "nm";
+            }
+            return s;
         }
 
         // Does this eye have any ommatidia specified?

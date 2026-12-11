@@ -407,10 +407,11 @@ int main (int argc, char** argv)
     cbvp->setHide (v.view_options.test (viewopts::show_fov) == true);
 
     // Show metadata text
-    auto tv = std::make_unique<mplot::TxtVisual<>> (std::format ("species: {}\nname: {}\ncreationDatetime: {}",
+    auto tv = std::make_unique<mplot::TxtVisual<>> (std::format ("species: {}\nname: {}\nLength units: {}\ncreationDatetime: {}",
                                                                  p_oces_reader->eye.species,
                                                                  p_oces_reader->eye.name,
-                                                                 p_oces_reader->eye.get_creation_date_str()),
+                                                                 p_oces_reader->eye.length_units_str(),
+                                                                 p_oces_reader->eye.creation_date_str()),
                                                     sm::vec<float>{1.0f, 0.0f, 0.5f}, mplot::TextFeatures (0.04f));
     tv->set_parent (v.get_id());
     tv->twodimensional (true);
