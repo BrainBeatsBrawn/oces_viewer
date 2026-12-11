@@ -182,7 +182,7 @@ export namespace oces
         right
     };
 
-    enum class length_unit : std::uint8_t
+    enum class length_units : std::uint8_t
     {
         unset,
         nm, // nanometers
@@ -200,7 +200,7 @@ export namespace oces
         std::chrono::time_point<std::chrono::system_clock> creation_date_time_utc;
 
         // To deal with different units.
-        oces::length_unit units = oces::length_unit::m;
+        oces::length_units units = oces::length_units::m;
 
         // A compound eye consists of many ommatidia
         std::vector<ommatidium> ommatidia = {};
@@ -302,18 +302,32 @@ export namespace oces
             return dss.str();
         }
 
-        void set_length_unit (const std::string& u)
+        void set_length_units (const std::string& u)
         {
             if (u == "M" || u == "m") {
-                this->units = oces::length_unit::m;
+                this->units = oces::length_units::m;
             } else if (u == "MM" || u == "mm") {
-                this->units = oces::length_unit::mm;
+                this->units = oces::length_units::mm;
             } else if (u == "UM" || u == "um") {
-                this->units = oces::length_unit::um;
+                this->units = oces::length_units::um;
             } else if (u == "NM" || u == "nm") {
-                this->units = oces::length_unit::nm;
+                this->units = oces::length_units::nm;
             } else {
-                std::cerr << "Invalid length unit string '" << u << "', length units remains unchanged.\n";
+                std::cerr << "Invalid length units string '" << u << "', length units remains unchanged.\n";
+            }
+        }
+
+        std::int32_t get_length_units_exponent() const
+        {
+            std::int32_t exponent = 1;
+            if (this->units == oces::length_units::m) {
+                exponent = 1;
+            } else if (this->units == oces::length_units::mm) {
+                exponent = -3;
+            } else if (this->units == oces::length_units::um) {
+                exponent = -6;
+            } else if (this->units == oces::length_units::nm) {
+                exponent = -9;
             }
         }
 

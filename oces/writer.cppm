@@ -173,12 +173,13 @@ namespace oces
     void gltf_nodes (const oces::eye& e, std::ofstream& fout)
     {
         std::uint32_t mi = 0u;
+        std::uint32_t ci = 1u;
         fout << "  \"nodes\" : [\n";
         if (!e.head_mesh.empty()) {
             fout << "    {\n"
                  << "      \"mesh\":" << mi++ << ",\n"
                  << "      \"name\":\"head\",\n"
-                 << "      \"children\":[1],\n"
+                 << "      \"children\":[" << ci++ << "],\n"
                  << "      \"extensions\":{\n"
                  << "        \"OCES_eyes\":{\n"
                  << "          \"head\":true\n"
@@ -200,8 +201,26 @@ namespace oces
              << "          \"mirrorPlanes\": [0]\n" // This refers to the zeroth mirror plane in the extensions section.
              << "        }\n"
              << "      }\n"
-             << "    }\n"
-             << "  ],\n";
+             << "    }";
+        if (!e.eye_mesh.empty()) {
+            fout << ",\n    {\n"
+                 << "      \"mesh\":" << mi++ << ",\n"
+                 << "      \"name\":\"eye-shape\",\n"
+                 << "      \"children\":[" << ci++ << "],\n"
+                 << "      \"translation\" : " << e.eye_mesh.transform.translation().str_mat() << ",\n"
+                 << "      \"scale\" : " << e.eye_mesh.transform.scaling_vec().str_mat() << "\n"
+                 << "    }";
+        }
+        if (!e.eye_mesh.empty()) {
+            fout << ",\n    {\n"
+                 << "      \"mesh\":" << mi++ << ",\n"
+                 << "      \"name\":\"mirror-eye-shape\",\n"
+                 << "      \"children\":[" << ci++ << "],\n"
+                 << "      \"translation\" : " << e.mirror_eye_mesh.transform.translation().str_mat() << ",\n"
+                 << "      \"scale\" : " << e.mirror_eye_mesh.transform.scaling_vec().str_mat() << "\n"
+                 << "    }";
+        }
+        fout << "\n  ],\n";
     }
 
     //! Output a minimal materials section of glTF
@@ -213,23 +232,86 @@ namespace oces
     //! Output a meshes section of glTF
     void gltf_meshes (const oces::eye& e, std::ofstream& fout)
     {
-        // glTF meshes
+        std::uint32_t head_mesh_buffer_idx = 0;
+        std::uint32_t eye_mesh_buffer_idx = 0;
+        std::uint32_t mirror_eye_mesh_buffer_idx = 0;
+        std::uint32_t idx = 0;
+
+        // This logic works out the buffer positions
+        idx += 5; // number of properties buffers. could be e.get_number_of_properties() or similar
         if (!e.head_mesh.empty()) {
-            fout << "  \"meshes\" : [\n"
-                 << "    {\n"
+            head_mesh_buffer_idx = idx;
+            idx += 3; // At least 3 buffers per meshgroup
+            if (!e.head_mesh.colours.empty()) {
+                idx++; // Plus maybe colour
+            }
+        }
+        if (!e.eye_mesh.empty()) {
+            eye_mesh_buffer_idx = idx;
+            idx += 3;
+            if (!e.eye_mesh.colours.empty()) { idx++; }
+        }
+        if (!e.mirror_eye_mesh.empty()) {
+            mirror_eye_mesh_buffer_idx = idx;
+            idx += 3;
+            if (!e.mirror_eye_mesh.colours.empty()) { idx++; }
+        }
+
+        // glTF meshes
+        if (!e.head_mesh.empty() || !e.eye_mesh.empty() || !e.mirror_eye_mesh.empty()) {
+            fout << "  \"meshes\" : [";
+        }
+        bool first = true;
+        if (!e.head_mesh.empty()) {
+            if (!first) { fout << ",\n"; } else { fout << "\n"; first = false; }
+            fout << "    {\n"
                  << "      \"name\" : \"head-mesh\",\n"
                  << "      \"primitives\" : [\n"
                  << "        {\n"
                  << "          \"attributes\" : {\n"
-                 << "            \"POSITION\" : 6,\n"
-                 << "            \"NORMAL\" : 7\n"
+                 << "            \"POSITION\" : " << head_mesh_buffer_idx + 1 << ",\n"
+                 << "            \"NORMAL\" : " << head_mesh_buffer_idx + 2 << "\n"
                  << "          },\n"
-                 << "          \"indices\" : 5,\n"
+                 << "          \"indices\" : " << head_mesh_buffer_idx << ",\n"
                  << "          \"material\" : 0\n"
                  << "        }\n"
                  << "      ]\n"
-                 << "    }\n"
-                 << "  ],\n";
+                 << "    }";
+        }
+        if (!e.eye_mesh.empty()) {
+            if (!first) { fout << ",\n"; } else { fout << "\n"; first = false; }
+            fout << "    {\n"
+                 << "      \"name\" : \"eye-mesh\",\n"
+                 << "      \"primitives\" : [\n"
+                 << "        {\n"
+                 << "          \"attributes\" : {\n"
+                 << "            \"POSITION\" : " << eye_mesh_buffer_idx + 1 << ",\n"
+                 << "            \"NORMAL\" : " << eye_mesh_buffer_idx + 2 << "\n"
+                 << "          },\n"
+                 << "          \"indices\" : " << eye_mesh_buffer_idx << ",\n"
+                 << "          \"material\" : 0\n"
+                 << "        }\n"
+                 << "      ]\n"
+                 << "    }";
+        }
+        if (!e.mirror_eye_mesh.empty()) {
+            if (!first) { fout << ",\n"; } else { fout << "\n"; first = false; }
+            fout << "    {\n"
+                 << "      \"name\" : \"mirror-eye-mesh\",\n"
+                 << "      \"primitives\" : [\n"
+                 << "        {\n"
+                 << "          \"attributes\" : {\n"
+                 << "            \"POSITION\" : " << mirror_eye_mesh_buffer_idx + 1 << ",\n"
+                 << "            \"NORMAL\" : " << mirror_eye_mesh_buffer_idx + 2 << "\n"
+                 << "          },\n"
+                 << "          \"indices\" : " << mirror_eye_mesh_buffer_idx << ",\n"
+                 << "          \"material\" : 0\n"
+                 << "        }\n"
+                 << "      ]\n"
+                 << "    }";
+        }
+        if (!e.head_mesh.empty() || !e.eye_mesh.empty() || !e.mirror_eye_mesh.empty()) {
+            fout << "\n  ],\n";
         }
     }
 
@@ -448,12 +530,86 @@ namespace oces
                      << "\"componentType\" : 5126, "
                      << "\"type\" : \"VEC3\", "
                      << "\"count\" : " << e.head_mesh.colours.size()
-                     << "}\n";
+                     << "}";
             } else {
-                fout << "}\n";
+                fout << "}";
             }
         }
-        fout << "  ],\n";
+        if (!e.eye_mesh.empty()) {
+            // indices
+            fout << ",\n    { "
+                 << "\"bufferView\" : " << index++ << ", \"$comment\" : \"eye mesh indices\",\n      "
+                 << "\"componentType\" : 5125, "
+                 << "\"type\" : \"SCALAR\", "
+                 << "\"count\" : " << e.eye_mesh.indices.size()
+                 << "},\n";
+            // vpos
+            fout << "    { "
+                 << "\"bufferView\" : " << index++ << ", \"$comment\" : \"eye mesh vertex posns\",\n      "
+                 << "\"componentType\" : 5126, "
+                 << "\"type\" : \"VEC3\", "
+                 << "\"count\" : " << e.eye_mesh.positions.size();
+            // vertex position requires max/min to be specified in the gltf format
+            auto positions_range = e.eye_mesh.positions.range();
+            fout << ",\n      \"max\" : " << positions_range.max.str_mat() << ", "
+                 << "\"min\" : " << positions_range.min.str_mat()
+                 << " },\n";
+            // vnorm
+            fout << "    { "
+                 << "\"bufferView\" : " << index++ << ", \"$comment\" : \"eye mesh vertex normals\",\n      "
+                 << "\"componentType\" : 5126, "
+                 << "\"type\" : \"VEC3\", "
+                 << "\"count\" : " << e.eye_mesh.normals.size();
+            // vcol
+            if (!e.eye_mesh.colours.empty()) {
+                fout << ",\n    { "
+                     << "\"bufferView\" : " << index++ << ", \"$comment\" : \"eye mesh vertex colours\",\n      "
+                     << "\"componentType\" : 5126, "
+                     << "\"type\" : \"VEC3\", "
+                     << "\"count\" : " << e.eye_mesh.colours.size()
+                     << "}";
+            } else {
+                fout << "}";
+            }
+        }
+        if (!e.mirror_eye_mesh.empty()) {
+            // indices
+            fout << ",\n    { "
+                 << "\"bufferView\" : " << index++ << ", \"$comment\" : \"mirror eye mesh indices\",\n      "
+                 << "\"componentType\" : 5125, "
+                 << "\"type\" : \"SCALAR\", "
+                 << "\"count\" : " << e.mirror_eye_mesh.indices.size()
+                 << "},\n";
+            // vpos
+            fout << "    { "
+                 << "\"bufferView\" : " << index++ << ", \"$comment\" : \"mirror eye mesh vertex posns\",\n      "
+                 << "\"componentType\" : 5126, "
+                 << "\"type\" : \"VEC3\", "
+                 << "\"count\" : " << e.mirror_eye_mesh.positions.size();
+            // vertex position requires max/min to be specified in the gltf format
+            auto positions_range = e.mirror_eye_mesh.positions.range();
+            fout << ",\n      \"max\" : " << positions_range.max.str_mat() << ", "
+                 << "\"min\" : " << positions_range.min.str_mat()
+                 << " },\n";
+            // vnorm
+            fout << "    { "
+                 << "\"bufferView\" : " << index++ << ", \"$comment\" : \"mirror eye mesh vertex normals\",\n      "
+                 << "\"componentType\" : 5126, "
+                 << "\"type\" : \"VEC3\", "
+                 << "\"count\" : " << e.mirror_eye_mesh.normals.size();
+            // vcol
+            if (!e.mirror_eye_mesh.colours.empty()) {
+                fout << ",\n    { "
+                     << "\"bufferView\" : " << index++ << ", \"$comment\" : \"mirror eye mesh vertex colours\",\n      "
+                     << "\"componentType\" : 5126, "
+                     << "\"type\" : \"VEC3\", "
+                     << "\"count\" : " << e.mirror_eye_mesh.colours.size()
+                     << "}";
+            } else {
+                fout << "}";
+            }
+        }
+        fout << "\n  ],\n";
 
         // glTF bufferViews
         index = 0;
@@ -533,12 +689,82 @@ namespace oces
                      << "\"byteOffset\" : 0, "
                      << "\"byteLength\" : " << bytes_vvecvecs (e.head_mesh.colours) << ", "
                      << "\"target\" : 34962 "
-                     << " }\n";
-            } else {
-                fout << "\n";
+                     << " }";
             }
         }
-        fout << "  ],\n";
+        if (!e.eye_mesh.empty()) {
+            // indices 9
+            fout << ",\n    { "
+                 << "\"buffer\" : " << index++ << ", "
+                 << "\"$comment\" : \"eye mesh indices\",\n      "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecuints (e.eye_mesh.indices) << ", "
+                 << "\"target\" : 34963 "
+                 << " },\n";
+            // vpos 10
+            fout << "    { "
+                 << "\"buffer\" : " << index++ << ", "
+                 << "\"$comment\" : \"eye mesh vertex posns\",\n      "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecvecs (e.eye_mesh.positions) << ", "
+                 << "\"target\" : 34962 "
+                 << " },\n";
+            // vnorm 11
+            fout << "    { "
+                 << "\"buffer\" : " << index++ << ", "
+                 << "\"$comment\" : \"eye mesh vertex normals\",\n      "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecvecs (e.eye_mesh.normals) << ", "
+                 << "\"target\" : 34962 "
+                 << " }";
+            // vcol 12
+            if (!e.eye_mesh.colours.empty()) {
+                fout << "\n    { "
+                     << "\"buffer\" : " << index++ << ", "
+                     << "\"$comment\" : \"eye mesh vertex colours\",\n      "
+                     << "\"byteOffset\" : 0, "
+                     << "\"byteLength\" : " << bytes_vvecvecs (e.eye_mesh.colours) << ", "
+                     << "\"target\" : 34962 "
+                     << " }";
+            }
+        }
+        if (!e.mirror_eye_mesh.empty()) {
+            // indices 13
+            fout << ",\n    { "
+                 << "\"buffer\" : " << index++ << ", "
+                 << "\"$comment\" : \"mirror eye mesh indices\",\n      "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecuints (e.mirror_eye_mesh.indices) << ", "
+                 << "\"target\" : 34963 "
+                 << " },\n";
+            // vpos 14
+            fout << "    { "
+                 << "\"buffer\" : " << index++ << ", "
+                 << "\"$comment\" : \"mirror eye mesh vertex posns\",\n      "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecvecs (e.mirror_eye_mesh.positions) << ", "
+                 << "\"target\" : 34962 "
+                 << " },\n";
+            // vnorm 15
+            fout << "    { "
+                 << "\"buffer\" : " << index++ << ", "
+                 << "\"$comment\" : \"mirror eye mesh vertex normals\",\n      "
+                 << "\"byteOffset\" : 0, "
+                 << "\"byteLength\" : " << bytes_vvecvecs (e.mirror_eye_mesh.normals) << ", "
+                 << "\"target\" : 34962 "
+                 << " }";
+            // vcol 16
+            if (!e.mirror_eye_mesh.colours.empty()) {
+                fout << "\n    { "
+                     << "\"buffer\" : " << index++ << ", "
+                     << "\"$comment\" : \"mirror eye mesh vertex colours\",\n      "
+                     << "\"byteOffset\" : 0, "
+                     << "\"byteLength\" : " << bytes_vvecvecs (e.mirror_eye_mesh.colours) << ", "
+                     << "\"target\" : 34962 "
+                     << " }";
+            }
+        }
+        fout << "\n  ],\n";
 
         // glTF buffers
         fout << "  \"buffers\" : [\n";
@@ -553,13 +779,12 @@ namespace oces
         fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecfloats (omm_acceptance_angles) << "\", "
              << "\"byteLength\" : " << bytes_vvecfloats (omm_acceptance_angles) << "},\n";
         fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecfloats (omm_diameters) << "\", "
-             << "\"byteLength\" : " << bytes_vvecfloats (omm_diameters);
-        fout << (e.head_mesh.empty() ? "}\n" : "},\n");
+             << "\"byteLength\" : " << bytes_vvecfloats (omm_diameters) << "}";
 
         // head mesh buffers
         if (!e.head_mesh.empty()) {
             // indices
-            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecuints (e.head_mesh.indices) << "\", "
+            fout << ",\n    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecuints (e.head_mesh.indices) << "\", "
                  << "\"byteLength\" : " << bytes_vvecuints (e.head_mesh.indices) << "},\n";
             // pos
             fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (e.head_mesh.positions) << "\", "
@@ -570,13 +795,43 @@ namespace oces
             // col
             if (!e.head_mesh.colours.empty()) {
                 fout << ",\n    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (e.head_mesh.colours) << "\", "
-                     << "\"byteLength\" : " << bytes_vvecvecs (e.head_mesh.colours)<< "}\n";
-            } else {
-                fout << "\n";
+                     << "\"byteLength\" : " << bytes_vvecvecs (e.head_mesh.colours)<< "}";
+            }
+        }
+        if (!e.eye_mesh.empty()) {
+            // indices
+            fout << ",\n    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecuints (e.eye_mesh.indices) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecuints (e.eye_mesh.indices) << "},\n";
+            // pos
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (e.eye_mesh.positions) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecvecs (e.eye_mesh.positions) << "},\n";
+            // norm
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (e.eye_mesh.normals) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecvecs (e.eye_mesh.normals) << "}";
+            // col
+            if (!e.eye_mesh.colours.empty()) {
+                fout << ",\n    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (e.eye_mesh.colours) << "\", "
+                     << "\"byteLength\" : " << bytes_vvecvecs (e.eye_mesh.colours)<< "}";
+            }
+        }
+        if (!e.mirror_eye_mesh.empty()) {
+            // indices
+            fout << ",\n    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecuints (e.mirror_eye_mesh.indices) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecuints (e.mirror_eye_mesh.indices) << "},\n";
+            // pos
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (e.mirror_eye_mesh.positions) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecvecs (e.mirror_eye_mesh.positions) << "},\n";
+            // norm
+            fout << "    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (e.mirror_eye_mesh.normals) << "\", "
+                 << "\"byteLength\" : " << bytes_vvecvecs (e.mirror_eye_mesh.normals) << "}";
+            // col
+            if (!e.mirror_eye_mesh.colours.empty()) {
+                fout << ",\n    {\"uri\" : \"data:application/octet-stream;base64," << base64_vvecvecs (e.mirror_eye_mesh.colours) << "\", "
+                     << "\"byteLength\" : " << bytes_vvecvecs (e.mirror_eye_mesh.colours)<< "}";
             }
         }
 
-        fout << "  ]\n";
+        fout << "\n  ]\n";
     }
 
 

@@ -779,8 +779,8 @@ export namespace oces
                         this->eye.species = tokens[1];
                     } else if (tokens[0] == "name") {
                         this->eye.name = tokens[1];
-                    } else if (tokens[0] == "length_unit") {
-                        this->eye.set_length_unit (tokens[1]);
+                    } else if (tokens[0] == "length_units") {
+                        this->eye.set_length_units (tokens[1]);
                     } else if (tokens[0] == "creationDatetime") {
                         try {
                             std::string dtstr = tokens[1];
