@@ -136,6 +136,9 @@ craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oce
     // Set a fixed colour for head mesh
     oces_eye->head_mesh.single_colour = {0.345f, 0.122f, 0.082f};
 
+    // Set a fixed colour for eye mesh
+    oces_eye->eye_mesh.single_colour = {0.745f, 0.022f, 0.182f};
+
     auto eyevm = std::make_unique<craysim::compoundray::EyeVisual<>> (sm::vec<>{}, ommatidiaColours, ommatidia);
     eyevm->set_parent (v.get_id());
     eyevm->name = "CompoundRay Eye";
@@ -175,6 +178,9 @@ craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oce
     eyevm->pre_set_cone_length (0.005f);
     if (v.view_options.test (viewopts::show_head)) {
         eyevm->addMeshgroup (*reinterpret_cast<mplot::meshgroup*>(&oces_eye->head_mesh));
+        if (oces_eye->eye_mesh.empty() == false) {
+            eyevm->addMeshgroup (*reinterpret_cast<mplot::meshgroup*>(&oces_eye->eye_mesh));
+        }
     }
     eyevm->finalize();
 

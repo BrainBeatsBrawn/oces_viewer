@@ -8,6 +8,9 @@ module;
 #include <sstream>
 #include <fstream>
 #include <chrono>
+#include <map>
+#include <set>
+#include <cmath>
 
 export module oces.eye;
 
@@ -243,6 +246,9 @@ export namespace oces
 
         // If we have a head mesh, store it here
         oces::meshgroup head_mesh;
+
+        // From positions, generate an eye mesh model to show the physical shape
+        oces::meshgroup eye_mesh;
 
         // Ready to be used?
         bool ready = false;
@@ -549,44 +555,199 @@ export namespace oces
             this->ready = true;
         }
 
-        // From positions and orientations, construct an eye mesh
+        // From positions and orientations, construct an eye mesh - 2.5D voronoi around points.
         void construct_eyemesh()
         {
-#if 0
-            std::uint32_t ncoords = this->ommatidia.size();
-            if (!this->mirrors.empty()) { ncoords /= 2; }
-
-            std::vector<sm::vec<float>> dcoords (ncoords);
-            for (std::uint32_t i = 0; i < ncoords; ++i) {
-                dcoords[i] = this->ommatidia[i].position;
+            if (!this->eye_mesh.empty()) {
+                std::cerr << __func__ << ": eye_mesh is not empty, not replacing it.\n";
+                return;
             }
-            // do the domshape::traced thing
-            sm::jcv::manager<float> vorman;
-            vorman.border_width = 4.0f / std::sqrt (ncoords);
+
+            // We need double precision to compute a voronoi mesh
+            sm::jcv::manager<double> vorman;
+            vorman.border_width = 0.001; // FIXME how to set this?
 
             //
             // I already do the plane thing for hex 3d, so can use that to get a triangularization, right?
             //
 
             // Copy 3D points to 2D
-            sm::vvec<sm::vec<float, 2>> coords2 (dcoords.size());
-            for (std::uint32_t i = 0; i < dcoords.size(); ++i) {
-                coords2[i] = (*dcoords_ptr)[i].less_one_dim();
+            sm::vvec<sm::vec<double, 2>> coords2 (this->eye_plane_coordinates.size());
+            sm::vvec<sm::vec<double>> dcoords (this->eye_plane_coordinates.size());
+            for (std::uint32_t i = 0u; i < this->eye_plane_coordinates.size(); ++i) {
+                dcoords[i] = this->eye_plane_coordinates[i].template as<double>();
+                coords2[i] = dcoords[i].less_one_dim();
             }
             auto bnd2centr = sm::algo::centroid (coords2);
             // Find convex hull
-            sm::vvec<sm::vec<float, 2>> bnd2 = sm::geometry::graham_scan (coords2);
-            this->boundary.resize (bnd2.size());
+            sm::vvec<sm::vec<double, 2>> bnd2 = sm::geometry::graham_scan (coords2);
+            std::vector<sm::vec<double>> boundary(bnd2.size());
             // Copy 2D to 3D boundary
             for (std::uint32_t i = 0; i < bnd2.size(); ++i) {
-                this->boundary[i] = bnd2[i].plus_one_dim();
+                boundary[i] = bnd2[i].plus_one_dim();
                 // Add border
-                sm::vec<float, 2> brd = bnd2[i] - bnd2centr; // border vector from centroid to point
+                sm::vec<double, 2> brd = bnd2[i] - bnd2centr; // border vector from centroid to point
                 brd.renormalize();
-                brd *= this->border_width;
-                this->boundary[i] += brd.plus_one_dim();
+                brd *= 0.1f;
+                boundary[i] += brd.plus_one_dim();
             }
-#endif
+            vorman.diagram_generate (dcoords, boundary);
+
+            if (static_cast<std::uint32_t>(vorman.diagram_numsites()) == 0) {
+                if (boundary.empty()) {
+                    std::cerr << "Empty boundary and empty voronoi diagram. Returning with no eye mesh\n";
+                } else {
+                    std::cerr << "numsites == 0. Returning with no eye mesh\n";
+                }
+                return;
+            }
+
+            this->voronoi_2point5 (vorman);
+        }
+
+        // Need a vec comparison function for a std::set of sm::vec or a std::map with a sm::vec key. See:
+        // https://sebsjames.github.io/maths/ref/vec/#using-smvec-as-a-key-in-stdmap-or-within-an-stdset
+        struct veccmp
+        {
+            static constexpr std::int32_t n_epsilons = 0;
+            bool operator()(sm::vec<double> a, sm::vec<double> b) const
+            {
+                return a.lexical_lessthan_beyond_epsilon(b, n_epsilons);
+            }
+        };
+
+        // Scan through the Voronoi cell 'sites' and 'edges' to re-assign z
+        // values in the edges. See mplot::VoronoiVisual for original implementation (and more notes)
+        void voronoi_2point5 (sm::jcv::manager<double>& vorman)
+        {
+            // We obtain access to the Voronoi cell sites:
+            const sm::jcv::site<double>* sites = vorman.diagram_get_sites();
+
+            // Mapping edge end-point locations to a container of adjacent cell centres
+            std::map<sm::vec<double, 3>, std::set<sm::vec<double, 3>, veccmp>, veccmp> edge_pos_centres;
+            // Mapping same edge end-point locations to the averate z value of the adjacent cell centres
+            std::map<sm::vec<double, 3>, double, veccmp> edge_end_zsums;
+
+            for (std::int32_t i = 0; i < vorman.diagram_numsites(); ++i) {
+
+                // We have the current edge_1, the next edge_2 and the previous edge_0
+                const sm::jcv::site<double>* site = &sites[i];
+                sm::jcv::graphedge<double>* edge_first = site->edges; // The very first edge
+                sm::jcv::graphedge<double>* edge_1 = edge_first;
+                sm::jcv::graphedge<double>* edge_2 = edge_first;
+                sm::jcv::graphedge<double>* edge_0 = edge_first;
+                while (edge_0->next) { edge_0 = edge_0->next; }
+
+                while (edge_1) {
+
+                    // Set z to 0. Should be done in jcvoronoi, but haven't found out how
+                    edge_1->pos[0][2] = 0.0f;
+                    edge_1->pos[1][2] = 0.0f;
+
+                    edge_2 = edge_1->next ? edge_1->next : edge_first;
+                    // edge_0 already set
+
+                    // populate the edge_pos_centres map. Known issue: In some cases, outer edges
+                    // have only 1 site at 1 of their ends. This makes it a problem to
+                    // compute the correct z value for the end with no site. The
+                    // solution would be to modify the jcvoronoi algorithm to populate
+                    // both ends of all edges with additional logic.
+                    for (std::uint32_t j = 0; j < 2; ++j) {
+                        if (edge_1->edge_->sites[j]) {
+                            edge_pos_centres[edge_1->pos[1]].insert (edge_1->edge_->sites[j]->p);
+                            edge_pos_centres[edge_1->pos[0]].insert (edge_1->edge_->sites[j]->p);
+                        }
+                        // By definition, cellcentres_1 also gets edge_2 sites...
+                        if (edge_2->edge_->sites[j]) {
+                            edge_pos_centres[edge_1->pos[1]].insert (edge_2->edge_->sites[j]->p);
+                        }
+                        // and cellcentres_0 gets edge_0 sites
+                        if (edge_0->edge_->sites[j]) {
+                            edge_pos_centres[edge_1->pos[0]].insert (edge_0->edge_->sites[j]->p);
+                        }
+                    }
+
+                    // Prepare for next loop
+                    edge_0 = edge_1;
+                    edge_1 = edge_1->next;
+                }
+            } // finished reassignment of z values
+
+            // From edge_pos_centres, compute zsums for edge_end_zsums
+            for (auto epc : edge_pos_centres) {
+                double zsum = 0.0f;
+                // cce: centres clustered-around edge
+                for (auto cce : epc.second) { zsum += cce[2]; }
+                if (epc.second.size() != 0) {
+                    edge_end_zsums[epc.first] = zsum / epc.second.size();
+                } // else do nothing
+            }
+
+            // Now go through edge_end_zsums and edges and update z values
+            for (std::int32_t i = 0; i < vorman.diagram_numsites(); ++i) {
+                const sm::jcv::site<double>* site = &sites[i];
+                sm::jcv::graphedge<double>* edge_1 = site->edges; // The very first edge
+                while (edge_1) {
+                    // For each edge, set z from the map
+                    double zsum0 = 0.0f;
+                    double zsum1 = 0.0f;
+                    try {
+                        zsum0 = edge_end_zsums.at(edge_1->pos[0]);
+                    } catch (const std::out_of_range& e) {
+                        std::cerr << "For edge_1: " << edge_1->pos[0] << " --- " <<  edge_1->pos[1] << std::endl;
+                        std::cerr << "(zsum0) no edge_end_zsums.at (" << edge_1->pos[0] << ")\n";
+                    }
+                    try {
+                        zsum1 = edge_end_zsums.at(edge_1->pos[1]);
+                    } catch (const std::out_of_range& e) {
+                        std::cerr << "For edge_1: " << edge_1->pos[0] << " --- " <<  edge_1->pos[1] << std::endl;
+                        std::cerr << "(zsum1) no edge_end_zsums.at (" << edge_1->pos[1] << ")\n";
+                    }
+                    //std::cout << "zsum0 = " << zsum0 << " and zsum1 = " << zsum1 << std::endl;
+                    edge_1->pos[0][2] = zsum0;
+                    edge_1->pos[1][2] = zsum1;
+                    edge_1 = edge_1->next;
+                }
+            }
+
+            // To draw triangles iterate over the 'sites' and get the edges
+            // 'data direction' is always z in this application
+            for (std::int32_t i = 0; i < vorman.diagram_numsites(); ++i) {
+                const sm::jcv::site<double>* site = &sites[i];
+                const sm::jcv::graphedge<double>* e = site->edges;
+                while (e) {
+                    this->compute_triangle (site->p, e->pos[0], e->pos[1]);
+                    e = e->next;
+                }
+            }
+
+            if (static_cast<std::uint32_t>(vorman.diagram_numsites()) != this->eye_plane_coordinates.size()) {
+                std::cerr << "WARNING: numsites (" << vorman.diagram_numsites() << ") != ncoords (" << this->eye_plane_coordinates.size() << ")?!?!\n";
+            }
+        }
+
+        //! Compute a triangle from 3 arbitrary corners, and add to eye_mesh variables
+        void compute_triangle (sm::vec<double> c1, sm::vec<double> c2, sm::vec<double> c3)
+        {
+            // v is the face normal
+            sm::vec<double> u1 = c1 - c2;
+            sm::vec<double> u2 = c2 - c3;
+            sm::vec<double> v = u1.cross (u2);
+            sm::vec<float> vf = v.template as<float>();
+
+            v.renormalize();
+            // Push corner vertices
+            this->eye_mesh.positions.push_back (c1.template as<float>());
+            this->eye_mesh.positions.push_back (c2.template as<float>());
+            this->eye_mesh.positions.push_back (c3.template as<float>());
+            // Colours/normals
+            for (std::uint32_t i = 0; i < 3u; ++i) { this->eye_mesh.normals.push_back (vf); }
+
+            std::uint32_t idx = 0u;
+            if (!this->eye_mesh.indices.empty()) { idx = this->eye_mesh.indices.back(); }
+            this->eye_mesh.indices.push_back (idx++);
+            this->eye_mesh.indices.push_back (idx++);
+            this->eye_mesh.indices.push_back (idx++);
         }
 
         // Make the mirror eye by reflecting the positions, orientations (etc), appending new values onto this->position, etc.

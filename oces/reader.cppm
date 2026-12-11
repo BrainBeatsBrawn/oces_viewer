@@ -713,7 +713,6 @@ export namespace oces
             // Read the whole-eye metadata table from a file like input_metadata.csv
             void read_metadata()
             {
-                // std::cout << "read " << this->filename_metadata << std::endl;
                 std::ifstream fin (this->filename_metadata.c_str(), std::ios::in);
                 std::string line = {};
                 auto section = metadata_section::unknown;
@@ -750,7 +749,6 @@ export namespace oces
             // Read the ommatidia table from a file like input_ommatidia.csv
             void read_ommatidia()
             {
-                // std::cout << "read " << filename_ommatidia << std::endl;
                 std::ifstream fin (this->filename_ommatidia.c_str(), std::ios::in);
                 std::string line = {};
                 if (fin.is_open()) {
@@ -798,8 +796,6 @@ export namespace oces
 
             void read_metadata_property_section_line (const std::string& line)
             {
-                std::cout << "Reading property line " << line << std::endl;
-
                 // Tokenize line
                 std::vector<std::string> tokens = sm::util::string_to_vector (line, ",");
                 if (tokens.size() != 3) { // Note hardcoded format. 3 columns expected; Property,Type,Uncertainty
@@ -832,8 +828,6 @@ export namespace oces
 
             void read_metadata_mirror_section_line (const std::string& line)
             {
-                std::cout << "Reading mirror line " << line << std::endl;
-
                 std::vector<std::string> tokens = sm::util::string_to_vector (line, ",");
                 if (tokens.size() != 2) { // Note hardcoded format. 2 columns expected; Mirror_param,value
                     throw std::runtime_error (std::format ("read_metadata_mirror_section_line: Failed to read '{}' with: incorrect number of cols (expect 2)", line));
@@ -856,7 +850,6 @@ export namespace oces
 
             void read_ommatidia_line (const std::string& line)
             {
-                // std::cout << "Reading ommatidium line " << line << std::endl;
                 if (line.find ("header_line") == 0) {
                     // read header for what's coming up
                     this->ommatidium_header = sm::util::string_to_vector (line, ",");
