@@ -777,7 +777,7 @@ export namespace oces
                 const sm::jcv::site<double>* site = &sites[i];
                 const sm::jcv::graphedge<double>* e = site->edges;
                 while (e) {
-                    this->compute_triangle (site->p, e->pos[0], e->pos[1], this->eye_mesh, this->eye_plane_orientation[i]);
+                    this->compute_triangle (site->p, e->pos[0], e->pos[1], this->eye_mesh, this->eye_plane_orientation[site->index]);
                     e = e->next;
                 }
             }
