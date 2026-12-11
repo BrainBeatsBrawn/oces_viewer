@@ -329,6 +329,7 @@ export namespace oces
             } else if (this->units == oces::length_units::nm) {
                 exponent = -9;
             }
+            return exponent;
         }
 
         // Does this eye have any ommatidia specified?
