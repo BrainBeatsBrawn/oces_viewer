@@ -35,6 +35,11 @@ enum class viewopts : std::uint32_t
     show_rays,
     show_head,
     show_origin,
+    show_text,
+    show_hexequiv,      // show the hex-equivalent constructions at the origin for debug
+    show_hexequiv_mirr, // show the mirror of the hex-equiv constructions
+    show_voronoi,       // show voronoi constructions at the origin for debug
+    show_voronoi_mirr,  // show mirror eye voronoi constructions at the origin for debug
     needs_update
 };
 
@@ -197,6 +202,7 @@ int main (int argc, char** argv)
     args::Flag a_showsphere (ap, "showsphere", "Show the 2D projection sphere", {'s', "showsphere"});
     args::Flag a_showrays (ap, "showrays", "Show the 2D ommatidia projection rays", {'y', "showrays"});
     args::Flag a_showorigin (ap, "showorigin", "Show coordinate arrows in-scene at the OCES origin", {'z', "showorigin"});
+    args::Flag a_showtext (ap, "showtext", "Show metadata text", {'t', "showtext"});
     args::Flag a_hexy (ap, "hexy", "After reading the OCES eye, convert to the hexagonal equivalent before visualizing", {'6', "hexy"});
 
     ap.ParseCLI (argc, argv);
@@ -282,6 +288,12 @@ int main (int argc, char** argv)
     v.view_options.set (viewopts::show_head, (a_hidehead ? false : true));
     v.view_options.set (viewopts::show_twod, (a_psrad ? true : false));
     v.view_options.set (viewopts::show_origin, (a_showorigin ? true : false));
+    v.view_options.set (viewopts::show_text, (a_showtext ? true : false));
+    // A couple of view options not available at cmd line
+    v.view_options.set (viewopts::show_hexequiv, true);
+    v.view_options.set (viewopts::show_hexequiv_mirr, false);
+    v.view_options.set (viewopts::show_voronoi, true);
+    v.view_options.set (viewopts::show_voronoi_mirr, false);
 
     // We read the information from the eye file into a vector of Ommatidium objects.  Ommatidium is
     // defined in "cameras/CompoundEyeDataTypes.h" in compound ray, mplot::Ommatidium is a
@@ -393,8 +405,8 @@ int main (int argc, char** argv)
     tv->set_parent (v.get_id());
     tv->twodimensional (true);
     tv->finalize();
-    v.addVisualModel (tv);
-    // Fixme: Add a show/hide feature for this text
+    auto tvp = v.addVisualModel (tv);
+    tvp->setHide (v.view_options.test (viewopts::show_text) == true);
 
     if (a_hexy) {
         // Draw objects used to convert to hexgrid
@@ -426,7 +438,8 @@ int main (int argc, char** argv)
         sv->finalize();
         sv->scaleViewMatrix (1000.0f); // Tiny ant eyes are scaled by a big factor to be in more useable model units
         sv->setAlpha (0.5f);
-        v.addVisualModel (sv);
+        auto hex_sv_p = v.addVisualModel (sv);
+        hex_sv_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
 
         // Just the central omms
         sm::vvec<sm::vec<float>> c_omms;
@@ -447,7 +460,8 @@ int main (int argc, char** argv)
         sv->cm.setType (mplot::ColourMapType::Plasma);
         sv->finalize();
         sv->scaleViewMatrix (1000.0f);
-        v.addVisualModel (sv);
+        auto hex_sv_cent_p = v.addVisualModel (sv);
+        hex_sv_cent_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
 
         // Add a HexGridVisual to display the computed HexGrid next to the eye plane coordinates
         auto hgv = std::make_unique<mplot::HexGridVisual<float>>(&p_oces_reader->heye.hg, sm::vec<>{});
@@ -458,7 +472,8 @@ int main (int argc, char** argv)
         hgv->hexVisMode = mplot::HexVisMode::HexInterp;
         hgv->finalize();
         hgv->scaleViewMatrix (1000.0f);
-        v.addVisualModel (hgv);
+        auto hex_hgv_p = v.addVisualModel (hgv);
+        hex_hgv_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
 
         // Show the boundary that we found
         auto bcpv = std::make_unique<mplot::BezCurvePathVisual<float, 3>> (sm::vec<>{});
@@ -470,7 +485,8 @@ int main (int argc, char** argv)
         bcpv->width = bcpv->step / 5.0f;
         bcpv->finalize();
         bcpv->scaleViewMatrix (1000.0f);
-        v.addVisualModel (bcpv);
+        auto hex_bcv_p = v.addVisualModel (bcpv);
+        hex_bcv_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
 
         // Add a HexGridVisual to display the mirror-eye's hexgrid
         hgv = std::make_unique<mplot::HexGridVisual<float>>(&p_oces_reader->heye.hg_mirr, sm::vec<>{});
@@ -480,7 +496,8 @@ int main (int argc, char** argv)
         hgv->hexVisMode = mplot::HexVisMode::HexInterp;
         hgv->finalize();
         hgv->scaleViewMatrix (1000.0f);
-        v.addVisualModel (hgv);
+        auto hex_hgv_mirr_p = v.addVisualModel (hgv);
+        hex_hgv_mirr_p->setHide (v.view_options.test (viewopts::show_hexequiv_mirr) == false);
 
     } // end of constructions used to generate hexeye
 
