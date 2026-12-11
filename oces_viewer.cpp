@@ -19,6 +19,7 @@ import mplot.planevisual;
 import mplot.vectorvisual;
 import mplot.scattervisual;
 import mplot.hexgridvisual;
+import mplot.txtvisual;
 import mplot.bezcurvepathvisual;
 import craysim.compoundray.eyevisual;
 import sm.flags;
@@ -382,6 +383,18 @@ int main (int argc, char** argv)
     cbv->finalize();
     auto cbvp = v.addVisualModel (cbv);
     cbvp->setHide (v.view_options.test (viewopts::show_fov) == true);
+
+    // Show metadata text
+    auto tv = std::make_unique<mplot::TxtVisual<>> (std::format ("species: {}\nname: {}\ncreationDatetime: {}",
+                                                                 p_oces_reader->eye.species,
+                                                                 p_oces_reader->eye.name,
+                                                                 p_oces_reader->eye.get_creation_date_str()),
+                                                    sm::vec<float>{1.0f, 0.0f, 0.5f}, mplot::TextFeatures (0.04f));
+    tv->set_parent (v.get_id());
+    tv->twodimensional (true);
+    tv->finalize();
+    v.addVisualModel (tv);
+    // Fixme: Add a show/hide feature for this text
 
     if (a_hexy) {
         // Draw objects used to convert to hexgrid

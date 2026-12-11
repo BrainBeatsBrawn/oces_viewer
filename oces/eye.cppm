@@ -5,6 +5,7 @@ module;
 #include <cstdint>
 #include <vector>
 #include <string>
+#include <sstream>
 #include <fstream>
 #include <chrono>
 
@@ -17,6 +18,7 @@ import sm.centroid;
 export import sm.vvec;
 export import sm.vec;
 export import sm.interval;
+import sm.jcv;
 
 export namespace oces
 {
@@ -272,6 +274,13 @@ export namespace oces
                 date_set = true;
             }
             return date_set;
+        }
+
+        std::string get_creation_date_str() const
+        {
+            std::stringstream dss;
+            dss << this->creation_date_time_utc;
+            return dss.str();
         }
 
         // Does this eye have any ommatidia specified?
@@ -534,8 +543,50 @@ export namespace oces
             this->compute_neighbour_distance();
             this->compute_eye_plane();
             this->compute_projections_on_eye_plane();
+            // construct eyemesh after compute_eye_plane
+            this->construct_eyemesh(); // using projected data, then unproject.
             this->compute_central();
             this->ready = true;
+        }
+
+        // From positions and orientations, construct an eye mesh
+        void construct_eyemesh()
+        {
+#if 0
+            std::uint32_t ncoords = this->ommatidia.size();
+            if (!this->mirrors.empty()) { ncoords /= 2; }
+
+            std::vector<sm::vec<float>> dcoords (ncoords);
+            for (std::uint32_t i = 0; i < ncoords; ++i) {
+                dcoords[i] = this->ommatidia[i].position;
+            }
+            // do the domshape::traced thing
+            sm::jcv::manager<float> vorman;
+            vorman.border_width = 4.0f / std::sqrt (ncoords);
+
+            //
+            // I already do the plane thing for hex 3d, so can use that to get a triangularization, right?
+            //
+
+            // Copy 3D points to 2D
+            sm::vvec<sm::vec<float, 2>> coords2 (dcoords.size());
+            for (std::uint32_t i = 0; i < dcoords.size(); ++i) {
+                coords2[i] = (*dcoords_ptr)[i].less_one_dim();
+            }
+            auto bnd2centr = sm::algo::centroid (coords2);
+            // Find convex hull
+            sm::vvec<sm::vec<float, 2>> bnd2 = sm::geometry::graham_scan (coords2);
+            this->boundary.resize (bnd2.size());
+            // Copy 2D to 3D boundary
+            for (std::uint32_t i = 0; i < bnd2.size(); ++i) {
+                this->boundary[i] = bnd2[i].plus_one_dim();
+                // Add border
+                sm::vec<float, 2> brd = bnd2[i] - bnd2centr; // border vector from centroid to point
+                brd.renormalize();
+                brd *= this->border_width;
+                this->boundary[i] += brd.plus_one_dim();
+            }
+#endif
         }
 
         // Make the mirror eye by reflecting the positions, orientations (etc), appending new values onto this->position, etc.
@@ -546,7 +597,7 @@ export namespace oces
                 this->mirrors.clear();
 
                 // Get size for one eye
-                size_t sz = this->ommatidia.size();
+                std::size_t sz = this->ommatidia.size();
 
                 // Make space
                 this->ommatidia.resize (2 * sz);

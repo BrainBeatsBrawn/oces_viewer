@@ -11,7 +11,6 @@ mirrorplane_0_origin,0 0 0
 mirrorplane_0_normal,1 0 0
 
 Metadatum,Value
-species,
-name,
+species,Cataglyphis Velox
+name,Sample 1
 creationDatetime,2026-05-13 19:56:00.000000000
-creationDateLocaltime,2026-05-13 20:56:00.000000000

@@ -11,6 +11,8 @@ module;
 #include <filesystem>
 #include <cmath>
 #include <chrono>
+#include <string_view>
+#include <format>
 
 #define TINYGLTF_IMPLEMENTATION
 #define STB_IMAGE_IMPLEMENTATION
@@ -589,14 +591,14 @@ export namespace oces
             std::string filename_base;
 
             // Specific CSV filenames. Created from filename_base plus an appropriate suffix
-            std::string filename_eye;
+            std::string filename_metadata;
             std::string filename_ommatidia;
             std::string filename_rhabdomes;
             // The head may be provided in a plain gltf file. Read it in along with the CSV files.
             std::string filename_headgltf;
 
             // File status for each of the filenames above
-            std::filesystem::file_status filestatus_eye;
+            std::filesystem::file_status filestatus_metadata;
             std::filesystem::file_status filestatus_ommatidia;
             std::filesystem::file_status filestatus_rhabdomes;
             std::filesystem::file_status filestatus_headgltf;
@@ -621,42 +623,49 @@ export namespace oces
             // filenames.
             void construct_filenames()
             {
+                std::string_view s_metadata{"_metadata.csv"};
+                std::string_view s_ommatidia{"_ommatidia.csv"};
+                std::string_view s_rhabdomes{"_rhabdomes.csv"};
+
                 this->filename_base = this->filename;
-                if (this->filename.find ("_eye.csv") == this->filename.size() - 8) {
-                    // filename is an eye file
-                    this->filename_eye = this->filename;
-                    this->filename_base.erase (this->filename.size() - 8);
-                    this->filename_ommatidia = this->filename_base + "_ommatidia.csv";
-                    this->filename_rhabdomes = this->filename_base + "_rhabdomes.csv";
+                if (this->filename.find (s_metadata) == this->filename.size() - s_metadata.size()) {
+                    // filename is a metadata file
+                    this->filename_metadata = this->filename;
+                    this->filename_base.erase (this->filename.size() - s_metadata.size());
+                    this->filename_ommatidia = std::format ("{}{}", this->filename_base, s_ommatidia);
+                    this->filename_rhabdomes = std::format ("{}{}", this->filename_base, s_rhabdomes);
 
-                } else if (this->filename.find ("_ommatidia.csv") == this->filename.size() - 14) {
+                } else if (this->filename.find ("_ommatidia.csv") == this->filename.size() - s_ommatidia.size()) {
+                    // filename is an ommatidia file
                     this->filename_ommatidia = this->filename;
-                    this->filename_base.erase (this->filename.size() - 14);
-                    this->filename_eye = this->filename_base + "_eye.csv";
-                    this->filename_rhabdomes = this->filename_base + "_rhabdomes.csv";
+                    this->filename_base.erase (this->filename.size() - s_ommatidia.size());
+                    this->filename_metadata = std::format ("{}{}", this->filename_base, s_metadata);
+                    this->filename_rhabdomes = std::format ("{}{}", this->filename_base, s_rhabdomes);
 
-                } else if (this->filename.find ("_rhabdomes.csv") == this->filename.size() - 14) {
+                } else if (this->filename.find ("_rhabdomes.csv") == this->filename.size() - s_rhabdomes.size()) {
+                    // filename is a rhabdomes (photoreceptor) file
                     this->filename_rhabdomes = this->filename;
-                    this->filename_base.erase (this->filename.size() - 14);
-                    this->filename_eye = this->filename_base + "_eye.csv";
-                    this->filename_ommatidia = this->filename_base + "_ommatidia.csv";
+                    this->filename_base.erase (this->filename.size() - s_rhabdomes.size());
+                    this->filename_metadata = std::format ("{}{}", this->filename_base, s_metadata);
+                    this->filename_ommatidia = std::format ("{}{}", this->filename_base, s_ommatidia);
                 } else {
-                    throw std::runtime_error ("Expect *_eye.csv, *_ommatidia.csv or *_rhabdomes.csv files ");
+                    throw std::runtime_error (std::format("Expect *{}, *{} or *{} files ",
+                                                          s_metadata, s_ommatidia, s_rhabdomes));
                 }
 
                 this->filename_oces = this->filename_base + ".gltf";
                 this->filename_headgltf = this->filename_base + "_head.gltf";
 
                 // Get the status of the files
-                this->filestatus_eye = std::filesystem::status (this->filename_eye);
+                this->filestatus_metadata = std::filesystem::status (this->filename_metadata);
                 this->filestatus_ommatidia = std::filesystem::status (this->filename_ommatidia);
                 this->filestatus_rhabdomes = std::filesystem::status (this->filename_rhabdomes);
                 this->filestatus_headgltf = std::filesystem::status (this->filename_headgltf);
 
                 // Need at least these two
-                if ((std::filesystem::is_regular_file (this->filestatus_eye)
+                if ((std::filesystem::is_regular_file (this->filestatus_metadata)
                      && std::filesystem::is_regular_file (this->filestatus_ommatidia)) == false) {
-                    throw std::runtime_error ("Need both an _eye.csv file and an _ommatidia.csv file.");
+                    throw std::runtime_error ("Need both an _metadata.csv file and an _ommatidia.csv file.");
                 }
             }
 
@@ -666,10 +675,10 @@ export namespace oces
                     std::cout << "\nReading CSV files " << filename << "\n------\n";
                 }
                 this->construct_filenames();
-                if (quiet == false) { std::cout << "Reading metadata _eye.csv file\n"; }
-                this->read_eye_csv();
+                if (quiet == false) { std::cout << "Reading _metadata.csv file\n"; }
+                this->read_metadata();
                 if (quiet == false) { std::cout << "Reading _ommatidia.csv file\n"; }
-                this->read_ommatidia_csv();
+                this->read_ommatidia();
                 if (std::filesystem::is_regular_file (this->filestatus_rhabdomes)) {
                     if (quiet == false) { std::cout << "Reading _rhabdomes.csv file\n"; }
                     this->read_rhabdomes_csv();
@@ -690,40 +699,61 @@ export namespace oces
                 this->read_success = true;
             }
 
-            // Read the eye/metadata table from a file like input_eye.csv
-            void read_eye_csv()
+            // Which section of the _metadata.csv file are we in?
+            enum class metadata_section : std::uint32_t
             {
-                // std::cout << "read " << this->filename_eye << std::endl;
-                std::ifstream fin (this->filename_eye.c_str(), std::ios::in);
+                unknown,
+                main,
+                properties,
+                mirror
+            };
+
+            // Read the whole-eye metadata table from a file like input_metadata.csv
+            void read_metadata()
+            {
+                // std::cout << "read " << this->filename_metadata << std::endl;
+                std::ifstream fin (this->filename_metadata.c_str(), std::ios::in);
                 std::string line = {};
-                bool in_property_section = true; // The file has a 'property section' then a 'mirror section'
+                auto section = metadata_section::unknown;
                 if (fin.is_open()) {
                     while (getline (fin, line)) {
-                        if (in_property_section) {
-                            if (line.empty()) {
-                                in_property_section = false;
-                            } else {
-                                this->read_eye_csv_property_section_line (line);
-                            }
-                        } else { // in mirror section
-                            this->read_eye_csv_mirror_section_line (line);
+                        if (line.empty()) { continue; }
+
+                        if (line.find ("Property") == 0) {
+                            section = metadata_section::properties;
+                            continue;
+                        } else if (line.find ("Mirror_param") == 0) {
+                            section = metadata_section::mirror;
+                            continue;
+                        } else if (line.find ("Metadatum") == 0) {
+                            section = metadata_section::main;
+                            continue;
+                        }
+
+                        if (section == metadata_section::properties) {
+                            this->read_metadata_property_section_line (line);
+                        } else if (section == metadata_section::mirror) {
+                            this->read_metadata_mirror_section_line (line);
+                        } else if (section == metadata_section::main) {
+                            this->read_metadata_main_section_line (line);
+                        } else {
+                            continue;
                         }
                     }
                 } else {
-                    throw std::runtime_error ("Failed to read eye.csv file");
+                    throw std::runtime_error ("Failed to read _metadata.csv file");
                 }
-
             }
 
             // Read the ommatidia table from a file like input_ommatidia.csv
-            void read_ommatidia_csv()
+            void read_ommatidia()
             {
                 // std::cout << "read " << filename_ommatidia << std::endl;
                 std::ifstream fin (this->filename_ommatidia.c_str(), std::ios::in);
                 std::string line = {};
                 if (fin.is_open()) {
                     while (getline (fin, line)) {
-                        this->read_ommatidia_csv_line (line);
+                        this->read_ommatidia_line (line);
                     }
                 } else {
                     throw std::runtime_error ("Failed to read ommatidia.csv file");
@@ -733,18 +763,42 @@ export namespace oces
             // Read the rhabdome/photoreceptor table from a file like input_rhabdomes.csv
             void read_rhabdomes_csv()
             {
-                std::cout << "(writeme) read " << filename_rhabdomes << std::endl;
+                std::cout << "(writeme) read " << this->filename_rhabdomes << std::endl;
             }
 
-            void read_eye_csv_property_section_line (const std::string& line)
+            // The "Metadatum" heading
+            void read_metadata_main_section_line (const std::string& line)
             {
-                // std::cout << "Reading property line " << line << std::endl;
-                if (line.find ("Property") == 0) { return; } // ignore header
+                std::cout << "Reading main metadata line " << line << std::endl;
+                std::vector<std::string> tokens = sm::util::string_to_vector (line, ",");
+                if (tokens.size() != 2) { // Note hardcoded format. 2 columns expected; Mdatadatum,Value
+                    throw std::runtime_error (std::format ("read_metadata_main_section_line: Failed to read '{}' with: incorrect number of cols (expect 2)", line));
+                }
+                try {
+                    if (tokens[0] == "species") {
+                        this->eye.species = tokens[1];
+                    } else if (tokens[0] == "name") {
+                        this->eye.name = tokens[1];
+                    } else if (tokens[0] == "creationDatetime") {
+                        std::string dtstr = tokens[1];
+                        std::chrono::sys_time<std::chrono::nanoseconds> tp;
+                        std::istringstream in{dtstr};
+                        in >> std::chrono::parse("%F %T", tp);
+                        this->eye.creation_date_time_utc = std::chrono::time_point_cast<std::chrono::system_clock::duration>(tp);
+                    }
+                } catch (const std::exception& e) {
+                    std::cerr << "Line " << line << " could not be read: " << e.what() << std::endl;
+                }
+            }
+
+            void read_metadata_property_section_line (const std::string& line)
+            {
+                std::cout << "Reading property line " << line << std::endl;
 
                 // Tokenize line
                 std::vector<std::string> tokens = sm::util::string_to_vector (line, ",");
                 if (tokens.size() != 3) { // Note hardcoded format. 3 columns expected; Property,Type,Uncertainty
-                    throw std::runtime_error ("read_eye_csv_property_section_line: incorrect number of cols (expect 3)");
+                    throw std::runtime_error (std::format ("read_metadata_property_section_line: Failed to read '{}' with: incorrect number of cols (expect 3)", line));
                 }
                 try {
                     if (tokens[0] == "position") {
@@ -771,14 +825,13 @@ export namespace oces
                 }
             }
 
-            void read_eye_csv_mirror_section_line (const std::string& line)
+            void read_metadata_mirror_section_line (const std::string& line)
             {
-                // std::cout << "Reading mirror line " << line << std::endl;
-                if (line.find ("Mirror_param") == 0) { return; } // ignore header
+                std::cout << "Reading mirror line " << line << std::endl;
 
                 std::vector<std::string> tokens = sm::util::string_to_vector (line, ",");
                 if (tokens.size() != 2) { // Note hardcoded format. 2 columns expected; Mirror_param,value
-                    throw std::runtime_error ("read_eye_csv_mirror_section_line: incorrect number of cols (expect 2)");
+                    throw std::runtime_error (std::format ("read_metadata_mirror_section_line: Failed to read '{}' with: incorrect number of cols (expect 2)", line));
                 }
 
                 if (this->eye.mirrorplanes.empty()) {
@@ -796,7 +849,7 @@ export namespace oces
                 }
             }
 
-            void read_ommatidia_csv_line (const std::string& line)
+            void read_ommatidia_line (const std::string& line)
             {
                 // std::cout << "Reading ommatidium line " << line << std::endl;
                 if (line.find ("header_line") == 0) {

@@ -22,6 +22,7 @@ macro(setup_module_variables_for_oces_viewer oces_directory maths_directory math
     ${SM_GEOMETRY_MODULES}
     ${SM_HEXGRID_MODULES}
     ${SM_HEXGRID_HDF_MODULES}
+    ${SM_JCV_MODULES}
   )
   list(REMOVE_DUPLICATES OCES_READER_MATHS_MODULES)
 

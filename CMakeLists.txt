@@ -42,6 +42,7 @@ add_library(mplot_fontdata STATIC ${MPLOT_SOURCE_DIR}/mplot/VisualFaceAsm.cpp)
 target_include_directories(mplot_fontdata AFTER PRIVATE ${MPLOT_SOURCE_DIR})
 
 set(OCES_VM_MODULES
+  ${MPLOT_SOURCE_DIR}/mplot/TxtVisual.cppm
   ${MPLOT_SOURCE_DIR}/mplot/SphereVisual.cppm
   ${MPLOT_SOURCE_DIR}/mplot/ColourBarVisual.cppm
   ${MPLOT_SOURCE_DIR}/mplot/QuiverVisual.cppm
@@ -50,7 +51,6 @@ set(OCES_VM_MODULES
   ${MPLOT_SOURCE_DIR}/mplot/VectorVisual.cppm
   ${MPLOT_SOURCE_DIR}/mplot/ScatterVisual.cppm
   ${MPLOT_SOURCE_DIR}/mplot/BezCurvePathVisual.cppm
-  ${SM_JCV_MODULES}
   # Craysim provides the EyeVisual
   ${PROJECT_SOURCE_DIR}/extern/craysim/modules/compoundray/Ommatidium.cppm
   ${PROJECT_SOURCE_DIR}/extern/craysim/modules/compoundray/ommatidia_datamodel.cppm

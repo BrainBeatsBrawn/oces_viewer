@@ -90,18 +90,8 @@ namespace oces
                 if (e.creation_date_initialized() == false) {
                     const std::chrono::time_point<std::chrono::system_clock> tp_utc { std::chrono::system_clock::now() };
                     fout_eye << "creationDatetime," << tp_utc << "\n";
-#ifndef __APPLE__
-                    try {
-                        fout_eye << "creationDateLocaltime," << std::chrono::get_tzdb().current_zone()->to_local(tp_utc) << "\n";
-                    } catch (const std::exception& ex) {}
-#endif
                 } else {
                     fout_eye << "creationDatetime," << e.creation_date_time_utc << "\n";
-#ifndef __APPLE__
-                    try {
-                        fout_eye << "creationDateLocaltime," << std::chrono::get_tzdb().current_zone()->to_local(e.creation_date_time_utc) << "\n";
-                    } catch (const std::exception& ex) {}
-#endif
                 }
 
                 fout_eye.close();
@@ -253,18 +243,8 @@ namespace oces
         if (e.creation_date_initialized() == false) {
             const std::chrono::time_point<std::chrono::system_clock> tp_utc { std::chrono::system_clock::now() };
             fout << "      \"creationDatetime\" : \"" << tp_utc << "\",\n";
-#ifndef __APPLE__
-            try {
-                fout << "      \"creationDateLocaltime\" : \"" << std::chrono::get_tzdb().current_zone()->to_local(tp_utc) << "\",\n";
-            } catch (const std::exception& ex) {}
-#endif
         } else {
             fout << "      \"creationDatetime\" : \"" << e.creation_date_time_utc << "\",\n";
-#ifndef __APPLE__
-            try {
-                fout << "      \"creationDateLocaltime\" : \"" << std::chrono::get_tzdb().current_zone()->to_local(e.creation_date_time_utc) << "\",\n";
-            } catch (const std::exception& ex) {}
-#endif
         }
         fout << "      \"version\" : \"" << oces::version_string() << "\",\n"
              << "      \"mirrorPlanes\" : [\n";
