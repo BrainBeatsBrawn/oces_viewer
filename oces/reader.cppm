@@ -848,6 +848,11 @@ export namespace oces
                 } catch (const std::exception& e) {
                     std::cerr << "Line " << line << " could not be read: " << e.what() << std::endl;
                 }
+                if (tokens[0] == "length_units") {
+                    oces::length_units u = oces::str_to_length_units (tokens[1]);
+                    if (u != oces::length_units::unset) { this->eye.units = u; }
+                    else { std::cerr << "Failed to convert " << tokens[1] << " into oces::length_units\n"; }
+                }
             }
 
             void read_ommatidia_line (const std::string& line)

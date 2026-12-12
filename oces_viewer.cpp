@@ -135,7 +135,7 @@ protected:
 craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oces_eye,
                                                    std::vector<craysim::compoundray::Ommatidium>* ommatidia,
                                                    std::vector<std::array<float, 3>>* ommatidiaColours,
-                                                   craysim::compoundray::EyeVisual<>* ep)
+                                                   craysim::compoundray::EyeVisual<>* ep, const float scale_factor)
 {
     if (ep != nullptr) { v.removeVisualModel (ep); }
 
@@ -191,7 +191,7 @@ craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oce
     eyevm->finalize();
 
     craysim::compoundray::EyeVisual<>* _ep = v.addVisualModel (eyevm);
-    _ep->scaleViewMatrix (1000.0f); // Tiny ant eyes are scaled by a big factor to be in more useable model units
+    _ep->scaleViewMatrix (scale_factor); // Tiny ant eyes are scaled by a big factor to be in more useable model units
     v.view_options.reset (viewopts::needs_update);
     return _ep;
 }
@@ -247,6 +247,9 @@ int main (int argc, char** argv)
         }
         p_oces_reader = oces_reader.get();
     }
+
+    float scale_factor = 1000.0f * p_oces_reader->eye.length_units_to_m_factor();
+    std::cout << "Scale factor to make models a suitable size: " << scale_factor << std::endl;
 
     // if user gave -6 option, then convert to hexagonal equivalent
     if (a_hexy) {
@@ -385,13 +388,13 @@ int main (int argc, char** argv)
     auto qvhp_v = v.addVisualModel (qvh);
     qvhp_v->setHide (v.view_options.test (viewopts::show_proj_fov) == false);
 
-    auto ep = make_eye_model (v, p_oces_reader->get_eye(), ommatidia.get(), &ommatidiaColours, nullptr);
+    auto ep = make_eye_model (v, p_oces_reader->get_eye(), ommatidia.get(), &ommatidiaColours, nullptr, scale_factor);
 
     sm::vec<sm::interval<float>, 3> extn = ep->extents();
     std::cout << "Eyemodel extents: " << extn << std::endl; // 1000 times less than they really appear
 
     // Place a colour bar for the ommtidia index
-    auto cbv = std::make_unique<mplot::ColourBarVisual<float>>(sm::vec<>{extn[0].max * 1000.0f, extn[1].min * 1000.0f, 0.0f});
+    auto cbv = std::make_unique<mplot::ColourBarVisual<float>>(sm::vec<>{extn[0].max * scale_factor, extn[1].min * scale_factor, 0.0f});
     cbv->set_parent (v.get_id());
     cbv->orientation = mplot::colourbar_orientation::horizontal;
     cbv->tickside = mplot::colourbar_tickside::right_or_below;
@@ -431,7 +434,7 @@ int main (int argc, char** argv)
         constexpr bool show_eye_plane = false;
         if constexpr (show_eye_plane) {
             // The scaling factor is that used to scale the ant eye
-            auto pvm = std::make_unique<mplot::PlaneVisual<>>(1000.0f * p_oces_reader->eye.eye_plane.p.origin);
+            auto pvm = std::make_unique<mplot::PlaneVisual<>>(scale_factor * p_oces_reader->eye.eye_plane.p.origin);
             pvm->set_parent (v.get_id());
             pvm->normal = p_oces_reader->eye.eye_plane.p.normal;
             pvm->show_normal = false;
@@ -453,7 +456,7 @@ int main (int argc, char** argv)
         sv->radiusFixed = 0.000001f;
         sv->cm.setType (mplot::ColourMapType::Jet);
         sv->finalize();
-        sv->scaleViewMatrix (1000.0f); // Tiny ant eyes are scaled by a big factor to be in more useable model units
+        sv->scaleViewMatrix (scale_factor); // Tiny ant eyes are scaled by a big factor to be in more useable model units
         sv->setAlpha (0.5f);
         hex_sv_p = v.addVisualModel (sv);
         hex_sv_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
@@ -476,7 +479,7 @@ int main (int argc, char** argv)
         sv->radiusFixed = 0.0000015f;
         sv->cm.setType (mplot::ColourMapType::Plasma);
         sv->finalize();
-        sv->scaleViewMatrix (1000.0f);
+        sv->scaleViewMatrix (scale_factor);
         hex_sv_cent_p = v.addVisualModel (sv);
         hex_sv_cent_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
 
@@ -488,7 +491,7 @@ int main (int argc, char** argv)
         hgv->showboundary = true;
         hgv->hexVisMode = mplot::HexVisMode::HexInterp;
         hgv->finalize();
-        hgv->scaleViewMatrix (1000.0f);
+        hgv->scaleViewMatrix (scale_factor);
         hex_hgv_p = v.addVisualModel (hgv);
         hex_hgv_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
 
@@ -501,7 +504,7 @@ int main (int argc, char** argv)
         bcpv->step  = 0.00001f;
         bcpv->width = bcpv->step / 5.0f;
         bcpv->finalize();
-        bcpv->scaleViewMatrix (1000.0f);
+        bcpv->scaleViewMatrix (scale_factor);
         hex_bcv_p = v.addVisualModel (bcpv);
         hex_bcv_p->setHide (v.view_options.test (viewopts::show_hexequiv) == false);
 
@@ -512,7 +515,7 @@ int main (int argc, char** argv)
         hgv->setScalarData (&p_oces_reader->heye.hg_z);
         hgv->hexVisMode = mplot::HexVisMode::HexInterp;
         hgv->finalize();
-        hgv->scaleViewMatrix (1000.0f);
+        hgv->scaleViewMatrix (scale_factor);
         hex_hgv_mirr_p = v.addVisualModel (hgv);
         hex_hgv_mirr_p->setHide (v.view_options.test (viewopts::show_hexequiv_mirr) == false);
 
@@ -524,7 +527,7 @@ int main (int argc, char** argv)
         auto emgv1 = std::make_unique<mplot::VerticesVisual<>> (*reinterpret_cast<mplot::meshgroup*>(&p_oces_reader->eye.eye_mesh));
         emgv1->set_parent (v.get_id());
         emgv1->finalize();
-        emgv1->prescaleViewMatrix (1000.0f);
+        emgv1->prescaleViewMatrix (scale_factor);
         eye_mesh_ptr = v.addVisualModel (emgv1);
     }
     mplot::VerticesVisual<>* mirr_eye_mesh_ptr = nullptr;
@@ -532,7 +535,7 @@ int main (int argc, char** argv)
         auto emgv2 = std::make_unique<mplot::VerticesVisual<>> (*reinterpret_cast<mplot::meshgroup*>(&p_oces_reader->eye.mirror_eye_mesh));
         emgv2->set_parent (v.get_id());
         emgv2->finalize();
-        emgv2->prescaleViewMatrix (1000.0f);
+        emgv2->prescaleViewMatrix (scale_factor);
         mirr_eye_mesh_ptr = v.addVisualModel (emgv2);
     }
 
@@ -546,7 +549,7 @@ int main (int argc, char** argv)
     osv->radiusFixed = 0.000002f;
     osv->cm.setType (mplot::ColourMapType::Jet);
     osv->finalize();
-    osv->scaleViewMatrix (1000.0f);
+    osv->scaleViewMatrix (scale_factor);
     osv->setAlpha (0.8f);
     auto tsph_p = v.addVisualModel (osv);
     tsph_p->setHide (v.view_options.test (viewopts::show_ommatidial_spheres) == false);
@@ -597,7 +600,7 @@ int main (int argc, char** argv)
                 // when we show the eye mesh, reduce the alpha of the eyevisual
                 v.eyevisual_alpha = 0.3f;
             }
-            ep = make_eye_model (v, p_oces_reader->get_eye(), ommatidia.get(), &ommatidiaColours, ep);
+            ep = make_eye_model (v, p_oces_reader->get_eye(), ommatidia.get(), &ommatidiaColours, ep, scale_factor);
             last_view_options = v.view_options;
         }
         v.render();

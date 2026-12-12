@@ -36,8 +36,11 @@ namespace oces
             }
         }
 
-        // Generate the CSV in a format that the biologist would provide this information
-        export void write (const oces::eye& e, const std::string& filename_base)
+        // Generate the CSV in a format that the biologist would provide this information. If
+        // output_units_str is set, then output not in the units of the oces::eye, but converted
+        // into the given units.
+        export void write (const oces::eye& e, const std::string& filename_base,
+                           const oces::length_units _output_units = oces::length_units::unset)
         {
             if (e.have_ommatidia() == false) {
                 // No ommatidia, no files to output.
@@ -46,12 +49,13 @@ namespace oces
             }
 
             bool have_rhab = e.have_rhabdomes();
+            float factor = 1.0f;
 
             // Outputs several files, one for ommatidia, one for rhabdome/photoreceptor, one for eye/metadata
             std::string omm_filename = filename_base + "_ommatidia.csv";
             std::string rhab_filename = filename_base + "_rhabdomes.csv";
-            std::string eye_filename = filename_base + "_eye.csv";
-            std::string head_filename = filename_base + "_head.csv"; // head mesh
+            std::string eye_filename = filename_base + "_metadata.csv";
+            std::string head_filename = filename_base + "_head.gltf"; // head mesh
 
             // The per-eye metadata CSV is in col format
             std::ofstream fout_eye (eye_filename.c_str(), std::ios::out | std::ios::trunc);
@@ -85,8 +89,27 @@ namespace oces
 
                 // Metadata
                 fout_eye << "\nMetadatum,Value\n"
-                         << "species," << e.species << "\n"
-                         << "name," << e.name << "\n";
+                         << "species," << (e.species.empty() ? "unknown" : e.species) << "\n"
+                         << "name," << (e.name.empty() ? "unknown" : e.name) << "\n";
+
+                // length units
+                oces::length_units output_units = _output_units;
+                if (output_units == oces::length_units::unset) {
+                    std::cout << "output_units unset, length_units from eye e\n";
+                    fout_eye << "length_units," << e.length_units_str() << "\n";
+                    output_units = e.units;
+                } else {
+                    std::cout << "output_units are " << oces::length_units_to_str (output_units) << "...\n";
+                    fout_eye << "length_units," << oces::length_units_to_str (output_units) << "\n";
+                }
+
+                // Figure out the multiplier to generate output units
+                const float factor1 = oces::length_units_to_m_factor (e.units);
+                const float factor2 = oces::m_to_length_units_factor (output_units);
+                factor = factor1 * factor2;
+                std::cout << "units conversion factor = " << factor << std::endl;
+
+                // creation date
                 if (e.creation_date_initialized() == false) {
                     const std::chrono::time_point<std::chrono::system_clock> tp_utc { std::chrono::system_clock::now() };
                     fout_eye << "creationDatetime," << tp_utc << "\n";
@@ -115,11 +138,11 @@ namespace oces
                 }
                 for (size_t omm_i = 0; omm_i < sz; ++omm_i) {
                     fout_omm << "ommatidium_line," << e.ommatidia[omm_i].id << ","
-                             << e.ommatidia[omm_i].position.str_comma_separated (',') << ","
+                             << (e.ommatidia[omm_i].position * factor).str_comma_separated (',') << ","
                              << e.ommatidia[omm_i].orientation.str_comma_separated (',')
                              << "," << e.ommatidia[omm_i].acceptance_angle
-                             << "," << std::abs(e.ommatidia[omm_i].focal_offset)
-                             << "," << e.ommatidia[omm_i].diameter
+                             << "," << std::abs(e.ommatidia[omm_i].focal_offset) * factor
+                             << "," << e.ommatidia[omm_i].diameter * factor
                              << std::endl;
                     if (have_rhab) {
                         for (size_t rhab_i = 0; rhab_i < e.ommatidia[omm_i].rhabdomes.size(); ++rhab_i) {
@@ -138,7 +161,6 @@ namespace oces
                 std::cerr << ") for output" << std::endl;
             }
         }
-
     }
 
     union float_bytes

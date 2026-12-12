@@ -191,6 +191,84 @@ export namespace oces
         m   // meters. If unset, use this.
     };
 
+    std::int32_t length_units_exponent (const oces::length_units _units)
+    {
+        std::int32_t exponent = 1;
+        if (_units == oces::length_units::m) {
+            exponent = 1;
+        } else if (_units == oces::length_units::mm) {
+            exponent = -3;
+        } else if (_units == oces::length_units::um) {
+            exponent = -6;
+        } else if (_units == oces::length_units::nm) {
+            exponent = -9;
+        }
+        return exponent;
+    }
+
+    // By what factor should we multiply a value in _units to get it into metres?
+    float length_units_to_m_factor (const oces::length_units _units)
+    {
+        float factor = 1.0f;
+        if (_units == oces::length_units::m) {
+            factor = 1.0f;
+        } else if (_units == oces::length_units::mm) {
+            factor = 0.001f;
+        } else if (_units == oces::length_units::um) {
+            factor = 0.000001f;
+        } else if (_units == oces::length_units::nm) {
+            factor = 0.000000001f;
+        }
+        return factor;
+    }
+
+    // By what factor should we multiply a value in metres to get it into _units?
+    float m_to_length_units_factor (const oces::length_units _units)
+    {
+        float factor = 1.0f;
+        if (_units == oces::length_units::m) {
+            factor = 1.0f;
+        } else if (_units == oces::length_units::mm) {
+            factor = 1000.0f;
+        } else if (_units == oces::length_units::um) {
+            factor = 1000000.0f;
+        } else if (_units == oces::length_units::nm) {
+            factor = 1000000000.0f;
+        }
+        return factor;
+    }
+
+    oces::length_units str_to_length_units (const std::string& ustr)
+    {
+        oces::length_units _units = oces::length_units::unset;
+        if (ustr == "M" || ustr == "m") {
+            _units = oces::length_units::m;
+        } else if (ustr == "MM" || ustr == "mm") {
+            _units = oces::length_units::mm;
+        } else if (ustr == "UM" || ustr == "um") {
+            _units = oces::length_units::um;
+        } else if (ustr == "NM" || ustr == "nm") {
+            _units = oces::length_units::nm;
+        }
+        return _units;
+    }
+
+    std::string length_units_to_str (const oces::length_units _units)
+    {
+        std::string s = "unset";
+        if (_units == oces::length_units::m) {
+            s = "m";
+        } else if (_units == oces::length_units::mm) {
+            s = "mm";
+        } else if (_units == oces::length_units::um) {
+            s = "um";
+        } else if (_units == oces::length_units::nm) {
+            s = "nm";
+        }
+        return s;
+
+    }
+
     // The OCES eye contains the actual data about the ommatidia in the eye (along with an optional
     // head mesh and mirrors). It contains all the information required to re-generate the gltf
     struct eye
@@ -302,49 +380,25 @@ export namespace oces
             return dss.str();
         }
 
-        void set_length_units (const std::string& u)
-        {
-            if (u == "M" || u == "m") {
-                this->units = oces::length_units::m;
-            } else if (u == "MM" || u == "mm") {
-                this->units = oces::length_units::mm;
-            } else if (u == "UM" || u == "um") {
-                this->units = oces::length_units::um;
-            } else if (u == "NM" || u == "nm") {
-                this->units = oces::length_units::nm;
-            } else {
-                std::cerr << "Invalid length units string '" << u << "', length units remains unchanged.\n";
-            }
-        }
+        std::int32_t length_units_exponent () const { return oces::length_units_exponent (this->units); }
 
-        std::int32_t length_units_exponent() const
+        float length_units_to_m_factor () const { return oces::length_units_to_m_factor (this->units); }
+
+        float m_to_length_units_factor () const { return oces::m_to_length_units_factor (this->units); }
+
+        void set_length_units (const std::string& ustr)
         {
-            std::int32_t exponent = 1;
-            if (this->units == oces::length_units::m) {
-                exponent = 1;
-            } else if (this->units == oces::length_units::mm) {
-                exponent = -3;
-            } else if (this->units == oces::length_units::um) {
-                exponent = -6;
-            } else if (this->units == oces::length_units::nm) {
-                exponent = -9;
+            oces::length_units _units = str_to_length_units (ustr);
+            if (_units == oces::length_units::unset) {
+                std::cerr << "Invalid length units string '" << ustr << "', length units remains unchanged.\n";
+            } else {
+                this->units = _units;
             }
-            return exponent;
         }
 
         std::string length_units_str() const
         {
-            std::string s = "unset";
-            if (this->units == oces::length_units::m) {
-                s = "m";
-            } else if (this->units == oces::length_units::mm) {
-                s = "mm";
-            } else if (this->units == oces::length_units::um) {
-                s = "um";
-            } else if (this->units == oces::length_units::nm) {
-                s = "nm";
-            }
-            return s;
+            return oces::length_units_to_str (this->units);
         }
 
         // Does this eye have any ommatidia specified?

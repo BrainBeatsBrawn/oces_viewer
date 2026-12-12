@@ -31,12 +31,22 @@ int main (int argc, char** argv)
     }
     std::string filename (argv[1]);
 
+    oces::length_units u = oces::length_units::unset;
+    if (argc > 2) {
+        u = oces::str_to_length_units (argv[2]);
+        if (u == oces::length_units::unset) {
+            std::cerr << "Bad units string\n";
+            return 1;
+        }
+        std::cout << "Units string " << argv[2] << " converts to " << oces::length_units_to_str (u) << std::endl;
+    }
+
     oces::reader oces_reader (filename);
 
     std::string filebase = filename;
     local::stripFileSuffix (filebase);
 
-    oces::csv::write (oces_reader.eye, filebase);
+    oces::csv::write (oces_reader.eye, filebase, u);
     std::cout << "Wrote CSV files using file basename " << filebase << std::endl;
 
     if (oces_reader.eye.head_mesh.empty() == false) {
