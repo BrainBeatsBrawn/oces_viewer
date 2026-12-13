@@ -22,8 +22,7 @@ int main (int argc, char** argv)
     reader.read (filename);
 
     // Verify
-    oces::csv::write (reader.eye, "./test");
+    // oces::csv::write (reader.eye, "./test");
 
-    // oces::write (*(reader.get_eye()), reader.filename_oces); // when finished
-    oces::write (*(reader.get_eye()), "./test.gltf");           // during testing
+    oces::write (*(reader.get_eye()), reader.filename_oces);
 }
