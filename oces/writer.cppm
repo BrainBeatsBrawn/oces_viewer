@@ -368,10 +368,11 @@ namespace oces
                  << "        { \"position\" : " << mp.origin.str_mat() << " }\n";
         }
         fout << "      ],\n"
+             << "      \"name\" : \"" << e.name << "\",\n"
+             << "      \"species\" : \"" << e.species << "\",\n"
+             << "      \"length_units\" : \"" << e.length_units_str() << "\",\n"
              << "      \"eyes\" : [\n"
              << "      {\n"
-             << "        \"name\" : \"" << e.name << "\",\n"
-             << "        \"species\" : \"" << e.species << "\",\n"
         // For now, any eye is of type POINT_OMMATIDIAL. I think we should lose SPHERICAL and
         // SURFACE_PROPERTIES as being unnecessary. That would be this 'type' field would go.
              << "        \"type\" : \"POINT_OMMATIDIAL\",\n"
