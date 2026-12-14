@@ -186,7 +186,10 @@ craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oce
     eyevm->pre_set_cone_length (0.005f * oces_eye->m_to_length_units_factor());
     // To be a separate model, too
     if (v.view_options.test (viewopts::show_head)) {
-        eyevm->addMeshgroup (*reinterpret_cast<mplot::meshgroup*>(&oces_eye->head_mesh));
+        // When reading the head mesh from the gltf, it will always read a meshgroup in units 'meters'.
+        mplot::meshgroup head_in_length_units = *reinterpret_cast<mplot::meshgroup*>(&oces_eye->head_mesh);
+        head_in_length_units.transform.scale (oces_eye->m_to_length_units_factor());
+        eyevm->addMeshgroup (head_in_length_units);
     }
     eyevm->setAlpha (v.eyevisual_alpha);
     eyevm->finalize();
@@ -530,6 +533,7 @@ int main (int argc, char** argv)
         emgv1->finalize();
         emgv1->prescaleViewMatrix (scale_factor);
         eye_mesh_ptr = v.addVisualModel (emgv1);
+        eye_mesh_ptr->setHide (v.view_options.test (viewopts::show_eye_mesh) == false);
     }
     mplot::VerticesVisual<>* mirr_eye_mesh_ptr = nullptr;
     if (p_oces_reader->eye.mirror_eye_mesh.empty() == false) {
@@ -538,6 +542,7 @@ int main (int argc, char** argv)
         emgv2->finalize();
         emgv2->prescaleViewMatrix (scale_factor);
         mirr_eye_mesh_ptr = v.addVisualModel (emgv2);
+        mirr_eye_mesh_ptr->setHide (v.view_options.test (viewopts::show_eye_mesh) == false);
     }
 
     sm::vvec<sm::vec<float>> omm_posns (p_oces_reader->eye.ommatidia.size());
