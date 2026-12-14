@@ -183,7 +183,7 @@ craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oce
     eyevm->show_cones = false;
     eyevm->border_width = 100 * std::numeric_limits<float>::epsilon();
     eyevm->show_fov = v.view_options.test (viewopts::show_fov);
-    eyevm->pre_set_cone_length (0.005f);
+    eyevm->pre_set_cone_length (0.005f * oces_eye->m_to_length_units_factor());
     // To be a separate model, too
     if (v.view_options.test (viewopts::show_head)) {
         eyevm->addMeshgroup (*reinterpret_cast<mplot::meshgroup*>(&oces_eye->head_mesh));
@@ -565,7 +565,6 @@ int main (int argc, char** argv)
     lsv->represented_distance = rep_dist; // 0.5 mm in our units
     lsv->label = lstr;
     lsv->finalize();
-    //lsv->scaleViewMatrix (scale_factor);
     v.addVisualModel (lsv);
 
     // Info output to stdout
