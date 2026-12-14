@@ -228,11 +228,15 @@ namespace oces
              << "    },\n";
 
         // The head mesh node
+        auto head_tfm = e.head_mesh.transform;
+        // Because we insert a scaling into the coordinate frame node, we have to take it off any
+        // scalings of meshes we want to write out.
+        head_tfm.scale (e.m_to_length_units_factor());
         if (!e.head_mesh.empty()) {
             fout << "    {\n";
             fout << "      \"name\" : \"head\",\n"
                  << "      \"mesh\" : " << mi++ << ",\n"
-                 << "      \"matrix\" : " << e.head_mesh.transform.arr.str_mat() << ",\n"
+                 << "      \"matrix\" : " << head_tfm.arr.str_mat() << ",\n"
                  << "      \"extensions\" : {\n"
                  << "        \"OCES\" : {\n"
                  << "          \"head\" : true\n"
