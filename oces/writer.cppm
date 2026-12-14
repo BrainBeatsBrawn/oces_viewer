@@ -942,10 +942,7 @@ namespace oces
             // Just one mesh
             fout << "    { \"mesh\" : " << 0
                  << ", \"name\" : \"" << nodename << "\""
-                 << ", \"translation\" : " << mg.transform.translation().str_mat()
-                 << ", \"rotation\" [: " << mg.transform.rotation().str_gltf() << "]"
-                 << ", \"scale\" : " << mg.transform.scaling_vec().str_mat()
-            // or: << ", \"matrix\" : " << mg.transform.arr.str_mat()
+                 << ", \"matrix\" : " << mg.transform.arr.str_mat()
                  << " }\n";
             fout << "  ],\n";
 
