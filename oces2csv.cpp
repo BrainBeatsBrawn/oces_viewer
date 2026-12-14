@@ -50,15 +50,20 @@ int main (int argc, char** argv)
     std::cout << "Wrote CSV files using file basename " << filebase << std::endl;
 
     if (oces_reader.eye.head_mesh.empty() == false) {
-        oces::gltf::write_head (oces_reader.eye, filebase + "_head.gltf");
+        oces::gltf::write_head (oces_reader.eye, filebase + "_head.gltf", u);
+    }
+
+    float f = 1.0f;
+    if (u != oces::length_units::unset) {
+        f = oces_reader.eye.length_units_to_m_factor() * oces::m_to_length_units_factor (u);
     }
 
     if (oces_reader.eye.eye_mesh.empty() == false) {
-        oces::gltf::write_eye_manifold (oces_reader.eye.eye_mesh, filebase + "_eye_mesh.gltf");
+        oces::gltf::write_eye_manifold (oces_reader.eye.eye_mesh, filebase + "_eye_mesh.gltf", f);
     }
 
     if (oces_reader.eye.mirror_eye_mesh.empty() == false) {
-        oces::gltf::write_eye_manifold (oces_reader.eye.mirror_eye_mesh, filebase + "_mirror_eye_mesh.gltf");
+        oces::gltf::write_eye_manifold (oces_reader.eye.mirror_eye_mesh, filebase + "_mirror_eye_mesh.gltf", f);
     }
 
     return 0;

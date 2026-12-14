@@ -942,10 +942,7 @@ namespace oces
             // Just one mesh
             fout << "    { \"mesh\" : " << 0
                  << ", \"name\" : \"" << nodename << "\""
-                 << ", \"translation\" : " << mg.transform.translation().str_mat()
-                 << ", \"rotation\" [: " << mg.transform.rotation().str_gltf() << "]"
-                 << ", \"scale\" : " << mg.transform.scaling_vec().str_mat()
-            // or: << ", \"matrix\" : " << mg.transform.arr.str_mat()
+                 << ", \"matrix\" : " << mg.transform.arr.str_mat()
                  << " }\n";
             fout << "  ],\n";
 
@@ -1059,7 +1056,8 @@ namespace oces
         }
 
         // Write out gltf file with just the head
-        export void write_head (const oces::eye& e, const std::string& filename)
+        export void write_head (const oces::eye& e, const std::string& filename,
+                                const oces::length_units u)
         {
             if (std::filesystem::is_regular_file (filename)) {
                 std::cerr << filename << " exists already, not overwriting it\n";
@@ -1067,6 +1065,14 @@ namespace oces
             }
 
             oces::meshgroup mg = e.head_mesh;
+            // The eye's head meshgroup will always have been transformed into meters. We want
+            // to save it out in the eye's length_units, so modify the transform.
+            if (u == oces::length_units::unset) {
+                mg.transform.scale (e.m_to_length_units_factor());
+            } else {
+                mg.transform.scale (oces::m_to_length_units_factor (u));
+            }
+
             if (mg.colours.size() == 0) {
                 mg.colours.resize (mg.positions.size(), sm::vec<float>{ 0.2f, 0.2f, 0.2f });
             }
@@ -1075,7 +1081,8 @@ namespace oces
         }
 
         // Write out gltf file with just the (main) eye manifold model
-        export void write_eye_manifold (const oces::meshgroup& em, const std::string& filename)
+        export void write_eye_manifold (const oces::meshgroup& em, const std::string& filename,
+                                        const float to_length_units_factor)
         {
             if (std::filesystem::is_regular_file (filename)) {
                 std::cerr << filename << " exists already, not overwriting it\n";
@@ -1083,6 +1090,9 @@ namespace oces
             }
 
             oces::meshgroup mg = em;
+            // Change the scale of the output mesh group if necessary
+            mg.transform.scale (to_length_units_factor);
+
             if (mg.colours.size() == 0) {
                 mg.colours.resize (mg.positions.size(), sm::vec<float>{ 0.5f, 0.5f, 0.5f });
             }
