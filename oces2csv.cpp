@@ -53,5 +53,13 @@ int main (int argc, char** argv)
         oces::gltf::write_head (oces_reader.eye, filebase + "_head.gltf");
     }
 
+    if (oces_reader.eye.eye_mesh.empty() == false) {
+        oces::gltf::write_eye_manifold (oces_reader.eye.eye_mesh, filebase + "_eye_mesh.gltf");
+    }
+
+    if (oces_reader.eye.mirror_eye_mesh.empty() == false) {
+        oces::gltf::write_eye_manifold (oces_reader.eye.mirror_eye_mesh, filebase + "_mirror_eye_mesh.gltf");
+    }
+
     return 0;
 }

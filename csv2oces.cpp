@@ -17,12 +17,7 @@ int main (int argc, char** argv)
     }
 
     std::string filename (argv[1]);
-
     oces::csv::reader reader;
     reader.read (filename);
-
-    // Verify
-    // oces::csv::write (reader.eye, "./test");
-
     oces::write (*(reader.get_eye()), reader.filename_oces);
 }

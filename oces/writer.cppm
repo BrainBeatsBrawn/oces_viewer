@@ -16,6 +16,7 @@ export import oces.eye;
 import sm.vec;
 import sm.vvec;
 import sm.base64;
+import sm.mat;
 
 namespace oces
 {
@@ -191,6 +192,7 @@ namespace oces
         fout << "  \"scenes\" : [ { \"nodes\" : [ 0 ] } ],\n";
     }
 
+#if 0
     // OCES-specific scenes section generation with 2 or 3 nodes for head, eye and mirror eye.
     void gltf_scenes_standalone_nodes (const oces::eye& e, std::ofstream& fout)
     {
@@ -199,78 +201,76 @@ namespace oces
         if (!e.mirror_eye_mesh.empty()) { fout << ", 2"; }
         fout << " ] } ],\n";
     }
-
-#define STANDALONE_NODES 1
+#endif
 
     //! Output a nodes section of glTF
     void gltf_nodes (const oces::eye& e, std::ofstream& fout)
     {
         std::uint32_t mi = 0u;
         fout << "  \"nodes\" : [\n";
-        fout << "    {\n";
-        if (!e.head_mesh.empty()) {
-            fout << "      \"mesh\":" << mi++ << ",\n"
-                 << "      \"name\":\"head\",\n";
-#if 0
-            fout << "      \"translation\" : " << e.head_mesh.transform.translation().str_mat() << ",\n"
-                 << "      \"rotation\" : [" << e.head_mesh.transform.rotation().str_gltf() << "],\n"
-                 << "      \"scale\" : " << e.head_mesh.transform.scaling_vec().str_mat() << ",\n";
-#else
-            fout << "      \"matrix\" : " << e.head_mesh.transform.arr.str_mat() << ",\n";
-#endif
-        }
-#ifndef STANDALONE_NODES
-        fout << "      \"children\" : [ 1";
-        if (!e.mirror_eye_mesh.empty()) { fout << ", 2"; }
+
+        // The root-level OCES coordinate frame node sits under the root node
+        fout << "    {\n"
+             << "      \"name\":\"OCES coordinate frame\",\n";
+
+        // We have numerous child nodes
+        std::uint32_t ni = 1u;
+        fout << "      \"children\" : [ ";
+        if (!e.head_mesh.empty()) { fout << ni++; }
+        fout << (ni > 1u ? ", " : "")  << ni++;
+        if (!e.mirror_eye_mesh.empty()) { fout << ", " << ni++; }
         fout << " ],\n";
-#endif // else no children line
-        fout << "      \"extensions\":{\n"
-             << "        \"OCES_eyes\":{\n"
-             << "          \"head\":true\n"
-             << "        }\n"
-             << "      }\n"
+
+        // The top level transform matrix scales the units used in the OCES eye length_units back to meters
+        auto tfm_to_meters = sm::mat<float, 4>::identity();
+        tfm_to_meters.scale (e.length_units_to_m_factor());
+        fout << "      \"matrix\" : " << tfm_to_meters.arr.str_mat() << "\n"
              << "    },\n";
 
+        // The head mesh node
+        if (!e.head_mesh.empty()) {
+            fout << "    {\n";
+            fout << "      \"name\" : \"head\",\n"
+                 << "      \"mesh\" : " << mi++ << ",\n"
+                 << "      \"matrix\" : " << e.head_mesh.transform.arr.str_mat() << ",\n"
+                 << "      \"extensions\" : {\n"
+                 << "        \"OCES\" : {\n"
+                 << "          \"head\" : true\n"
+                 << "        }\n"
+                 << "      }\n"
+                 << "    },\n";
+        }
+
+        // We always have a main eye node
         fout << "    {\n";
         if (e.get_eye_side() == oces::eye_side::right) {
-            fout << "      \"name\":\"right-eye\",\n";
+            fout << "      \"name\" : \"right-eye\",\n";
         } else {
-            fout << "      \"name\":\"left-eye\",\n";
+            fout << "      \"name\" : \"left-eye\",\n";
         }
         if (!e.eye_mesh.empty()) {
-            fout << "      \"mesh\":" << mi++ << ",\n";
-#if 0
-            fout << "      \"translation\" : " << e.eye_mesh.transform.translation().str_mat() << ",\n"
-                 << "      \"rotation\" : [" << e.eye_mesh.transform.rotation().str_gltf() << "],\n"
-                 << "      \"scale\" : " << e.eye_mesh.transform.scaling_vec().str_mat() << ",\n";
-#else
+            fout << "      \"mesh\" : " << mi++ << ",\n";
             fout << "      \"matrix\" : " << e.eye_mesh.transform.arr.str_mat() << ",\n";
-#endif
         }
-        fout << "      \"extensions\":{\n"
-             << "        \"OCES_eyes\":{\n"
-             << "          \"eye\":0,\n"
-             << "          \"mirrorPlanes\": [0]\n" // This refers to the zeroth mirror plane in the extensions section.
+        fout << "      \"extensions\" : {\n"
+             << "        \"OCES\" : {\n"
+             << "          \"eye\" : 0,\n"
+             << "          \"mirrorPlanes\" : [0]\n" // This refers to the zeroth mirror plane in the extensions section.
              << "        }\n"
              << "      }\n"
              << "    }";
+
+        // The mirror eye node
         if (!e.mirror_eye_mesh.empty()) {
-            fout << ",\n    {\n"
-                 << "      \"mesh\":" << mi++ << ",\n";
+            fout << ",\n    {\n";
             if (e.get_eye_side() == oces::eye_side::right) {
                 fout << "      \"name\":\"mirror-eye (left)\",\n";
             } else {
                 fout << "      \"name\":\"mirror-eye (right)\",\n";
             }
-#if 0
-            // Extracting separate transl, rotn, scale from mirror_eye_mesh.transform fails (reflection is lost?)
-            fout << "      \"translation\" : " << e.mirror_eye_mesh.transform.translation().str_mat() << ",\n"
-                 << "      \"rotation\" : [" << e.mirror_eye_mesh.transform.rotation().str_gltf() << "],\n"
-                 << "      \"scale\" : " << e.mirror_eye_mesh.transform.scaling_vec().str_mat();
-#else
-            fout << "      \"matrix\" : " << e.mirror_eye_mesh.transform.arr.str_mat();
-#endif
-            fout << "\n    }";
+            fout << "      \"mesh\":" << mi++ << ",\n"
+                 << "      \"matrix\" : " << e.mirror_eye_mesh.transform.arr.str_mat()
+                 << "\n    }";
         }
         fout << "\n  ],\n";
     }
@@ -284,13 +284,13 @@ namespace oces
     //! Output a meshes section of glTF
     void gltf_meshes (const oces::eye& e, std::ofstream& fout)
     {
-        std::uint32_t head_mesh_buffer_idx = 0;
-        std::uint32_t eye_mesh_buffer_idx = 0;
-        std::uint32_t mirror_eye_mesh_buffer_idx = 0;
-        std::uint32_t idx = 0;
+        std::uint32_t head_mesh_buffer_idx = 0u;
+        std::uint32_t eye_mesh_buffer_idx = 0u;
+        std::uint32_t mirror_eye_mesh_buffer_idx = 0u;
+        std::uint32_t idx = 0u;
 
         // This logic works out the buffer positions
-        idx += 5; // number of properties buffers. could be e.get_number_of_properties() or similar
+        idx += 5u; // number of properties buffers. could be e.get_number_of_properties() or similar
         if (!e.head_mesh.empty()) {
             head_mesh_buffer_idx = idx;
             idx += 3; // At least 3 buffers per meshgroup
@@ -300,12 +300,12 @@ namespace oces
         }
         if (!e.eye_mesh.empty()) {
             eye_mesh_buffer_idx = idx;
-            idx += 3;
+            idx += 3u;
             if (!e.eye_mesh.colours.empty()) { idx++; }
         }
         if (!e.mirror_eye_mesh.empty()) {
             mirror_eye_mesh_buffer_idx = idx;
-            idx += 3;
+            idx += 3u;
             if (!e.mirror_eye_mesh.colours.empty()) { idx++; }
         }
 
@@ -369,9 +369,9 @@ namespace oces
 
     void gltf_oces_extension (const oces::eye& e, std::ofstream& fout)
     {
-        fout << "  \"extensionsUsed\" : [ \"OCES_eyes\" ],\n"
+        fout << "  \"extensionsUsed\" : [ \"OCES\" ],\n"
              << "  \"extensions\" : {\n"
-             << "    \"OCES_eyes\" : {\n"
+             << "    \"OCES\" : {\n"
              << "      \"generator\" : { \"program\" : \"oces::writer\", \"version\" : \"" << oces::version_string() << "\" },\n";
 
         if (e.creation_date_initialized() == false) {
@@ -421,7 +421,7 @@ namespace oces
              << "        { \"type\" : \"ACCESSOR\", \"value\" : 2 },\n"
              << "        { \"type\" : \"ACCESSOR\", \"value\" : 4 }\n"
              << "      ]\n"
-             << "    }\n" // OCES_eyes
+             << "    }\n" // OCES
              << "  },\n"; // extensions
     }
 
@@ -908,11 +908,7 @@ namespace oces
         fout << "{\n"; // JSON start
 
         gltf_asset (fout, __func__);
-        #ifdef STANDALONE_NODES
-        gltf_scenes_standalone_nodes (e, fout);
-        #else
         gltf_scenes (fout);
-        #endif
         gltf_nodes (e, fout);
         gltf_materials (fout);
         gltf_meshes (e, fout);

@@ -338,10 +338,10 @@ export namespace oces
 
             bool oces_eyes_used = false;
             for (const auto& eu : model.extensionsUsed) {
-                if (eu == "OCES_eyes") { oces_eyes_used = true; }
+                if (eu == "OCES") { oces_eyes_used = true; }
             }
             if (!oces_eyes_used && quiet == false) {
-                std::cerr << "Warning: Did not find \"OCES_eyes\" in \"extensions\" section of glTF. Carrying on anyway...\n";
+                std::cerr << "Warning: Did not find \"OCES\" in \"extensions\" section of glTF. Carrying on anyway...\n";
             }
 
             std::vector<std::unordered_map<std::string, int>> eyes_OmmatidialProperties;
@@ -351,7 +351,7 @@ export namespace oces
             for (const auto& e : model.extensions) {
 
                 // e.first is string, e.second is a tinygltf Value
-                if (e.first != "OCES_eyes") { continue; } // We only have eyes for one extension
+                if (e.first != "OCES") { continue; } // We only have eyes for one extension
                 auto ev = e.second;
 
                 if (!ev.IsObject()) { continue; }
@@ -385,7 +385,7 @@ export namespace oces
                     }
                 }
 
-                // Read "eyes" from "OCES_eyes"
+                // Read "eyes" from "OCES"
                 auto eyes = ev.Get ("eyes");
                 if (eyes.IsArray()) {
 
@@ -405,13 +405,13 @@ export namespace oces
 
                         if (!op.IsObject()) {
                             if (quiet == false) {
-                                std::cerr << "Badly formed OCES glTF (OCES_eyes.ommatidialProperties is not a JSON object)\n";
+                                std::cerr << "Badly formed OCES glTF (OCES.ommatidialProperties is not a JSON object)\n";
                             }
                             continue;
                         }
                         if (!(op.Has("POSITION") && op.Has("ORIENTATION") && op.Has("FOCAL_OFFSET") && op.Has("DIAMETER"))) {
                             if (quiet == false) {
-                                std::cerr << "Badly formed OCES glTF (OCES_eyes.ommatidialProperties is not a JSON object)\n";
+                                std::cerr << "Badly formed OCES glTF (OCES.ommatidialProperties is not a JSON object)\n";
                             }
                             continue;
                         }
@@ -458,7 +458,7 @@ export namespace oces
                     }
                 }
 
-                // Read the creation date from "OCES_eyes"
+                // Read the creation date from "OCES"
                 if (ev.Has("creationDatetime")) {
                     try {
                         std::string dtstr = ev.Get("creationDatetime").Get<std::string>();
@@ -471,7 +471,7 @@ export namespace oces
                     } catch (const std::exception& _e) {}
                 }
 
-                // Read name, species and other metdata data from "OCES_eyes"
+                // Read name, species and other metdata data from "OCES"
                 if (ev.Has("name")) {
                     if (ev.Get("name").IsString()) {
                         this->eye.name = ev.Get("name").Get<std::string>();
@@ -488,7 +488,7 @@ export namespace oces
                     }
                 }
 
-                // Read mirror plane information from "OCES_eyes"
+                // Read mirror plane information from "OCES"
                 if (ev.Has("mirrorPlanes")) {
                     auto mplanes = ev.Get("mirrorPlanes");
                     if (mplanes.IsArray()) {
