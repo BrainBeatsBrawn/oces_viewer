@@ -5,6 +5,8 @@
 
 #include <iostream>
 #include <string>
+#define ARGS_NOEXCEPT 1
+#include <args/args.hxx> // github.com/Taywee/args
 
 import oces.reader;
 import oces.writer;
@@ -24,16 +26,22 @@ namespace local
 
 int main (int argc, char** argv)
 {
-    if (argc < 2) {
-        std::cout << "Usage: " << argv[0] << " path/to/oces_file.gltf\n--\n"
-                  << "Reads OCES file and writes CSV files.\n";
+    args::ArgumentParser ap ("csv2oces", "Reads OCES file and writes out CSV and glTF files");
+    args::ValueFlag<std::string> a_fname (ap, "filepath", "path/to/oces_file.gltf", {'f'});
+    args::ValueFlag<std::string> a_units (ap, "units", "Units string (m, mm, um or nm)", {'u'});
+    ap.ParseCLI (argc, argv);
+
+    std::string filename = "";
+    if (a_fname) {
+        filename = args::get (a_fname);
+    } else {
+        std::cerr << ap;
         return -1;
     }
-    std::string filename (argv[1]);
 
     oces::length_units u = oces::length_units::unset;
-    if (argc > 2) {
-        u = oces::str_to_length_units (argv[2]);
+    if (a_units) {
+        u = oces::str_to_length_units (args::get (a_units));
         if (u == oces::length_units::unset) {
             std::cerr << "Bad units string\n";
             return 1;
