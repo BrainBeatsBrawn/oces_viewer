@@ -185,37 +185,67 @@ namespace oces
              << "  },\n";
     }
 
-    //! Output a minimal scenes section of glTF
+    //! Output a very minimal scenes section of glTF which has just one node
     void gltf_scenes (std::ofstream& fout)
     {
         fout << "  \"scenes\" : [ { \"nodes\" : [ 0 ] } ],\n";
     }
 
+    // OCES-specific scenes section generation with 2 or 3 nodes for head, eye and mirror eye.
+    void gltf_scenes_standalone_nodes (const oces::eye& e, std::ofstream& fout)
+    {
+        // The head is a standalone node, the eye is standalone and the mirror eye is also standalone.
+        fout << "  \"scenes\" : [ { \"nodes\" : [ 0, 1";
+        if (!e.mirror_eye_mesh.empty()) { fout << ", 2"; }
+        fout << " ] } ],\n";
+    }
+
+#define STANDALONE_NODES 1
+
     //! Output a nodes section of glTF
     void gltf_nodes (const oces::eye& e, std::ofstream& fout)
     {
         std::uint32_t mi = 0u;
-        std::uint32_t ci = 1u;
         fout << "  \"nodes\" : [\n";
+        fout << "    {\n";
         if (!e.head_mesh.empty()) {
-            fout << "    {\n"
-                 << "      \"mesh\":" << mi++ << ",\n"
-                 << "      \"name\":\"head\",\n"
-                 << "      \"children\":[" << ci++ << "],\n"
-                 << "      \"extensions\":{\n"
-                 << "        \"OCES_eyes\":{\n"
-                 << "          \"head\":true\n"
-                 << "        }\n"
-                 << "      },\n"
-                 << "      \"translation\" : " << e.head_mesh.transform.translation().str_mat() << ",\n"
-                 << "      \"scale\" : " << e.head_mesh.transform.scaling_vec().str_mat() << "\n"
-                 << "    },\n";
+            fout << "      \"mesh\":" << mi++ << ",\n"
+                 << "      \"name\":\"head\",\n";
+#if 0
+            fout << "      \"translation\" : " << e.head_mesh.transform.translation().str_mat() << ",\n"
+                 << "      \"rotation\" : [" << e.head_mesh.transform.rotation().str_gltf() << "],\n"
+                 << "      \"scale\" : " << e.head_mesh.transform.scaling_vec().str_mat() << ",\n";
+#else
+            fout << "      \"matrix\" : " << e.head_mesh.transform.arr.str_mat() << ",\n";
+#endif
         }
+#ifndef STANDALONE_NODES
+        fout << "      \"children\" : [ 1";
+        if (!e.mirror_eye_mesh.empty()) { fout << ", 2"; }
+        fout << " ],\n";
+#endif // else no children line
+        fout << "      \"extensions\":{\n"
+             << "        \"OCES_eyes\":{\n"
+             << "          \"head\":true\n"
+             << "        }\n"
+             << "      }\n"
+             << "    },\n";
+
         fout << "    {\n";
         if (e.get_eye_side() == oces::eye_side::right) {
             fout << "      \"name\":\"right-eye\",\n";
         } else {
             fout << "      \"name\":\"left-eye\",\n";
+        }
+        if (!e.eye_mesh.empty()) {
+            fout << "      \"mesh\":" << mi++ << ",\n";
+#if 0
+            fout << "      \"translation\" : " << e.eye_mesh.transform.translation().str_mat() << ",\n"
+                 << "      \"rotation\" : [" << e.eye_mesh.transform.rotation().str_gltf() << "],\n"
+                 << "      \"scale\" : " << e.eye_mesh.transform.scaling_vec().str_mat() << ",\n";
+#else
+            fout << "      \"matrix\" : " << e.eye_mesh.transform.arr.str_mat() << ",\n";
+#endif
         }
         fout << "      \"extensions\":{\n"
              << "        \"OCES_eyes\":{\n"
@@ -224,23 +254,23 @@ namespace oces
              << "        }\n"
              << "      }\n"
              << "    }";
-        if (!e.eye_mesh.empty()) {
+        if (!e.mirror_eye_mesh.empty()) {
             fout << ",\n    {\n"
-                 << "      \"mesh\":" << mi++ << ",\n"
-                 << "      \"name\":\"eye-shape\",\n"
-                 << "      \"children\":[" << ci++ << "],\n"
-                 << "      \"translation\" : " << e.eye_mesh.transform.translation().str_mat() << ",\n"
-                 << "      \"scale\" : " << e.eye_mesh.transform.scaling_vec().str_mat() << "\n"
-                 << "    }";
-        }
-        if (!e.eye_mesh.empty()) {
-            fout << ",\n    {\n"
-                 << "      \"mesh\":" << mi++ << ",\n"
-                 << "      \"name\":\"mirror-eye-shape\",\n"
-                 << "      \"children\":[" << ci++ << "],\n"
-                 << "      \"translation\" : " << e.mirror_eye_mesh.transform.translation().str_mat() << ",\n"
-                 << "      \"scale\" : " << e.mirror_eye_mesh.transform.scaling_vec().str_mat() << "\n"
-                 << "    }";
+                 << "      \"mesh\":" << mi++ << ",\n";
+            if (e.get_eye_side() == oces::eye_side::right) {
+                fout << "      \"name\":\"mirror-eye (left)\",\n";
+            } else {
+                fout << "      \"name\":\"mirror-eye (right)\",\n";
+            }
+#if 0
+            // Extracting separate transl, rotn, scale from mirror_eye_mesh.transform fails (reflection is lost?)
+            fout << "      \"translation\" : " << e.mirror_eye_mesh.transform.translation().str_mat() << ",\n"
+                 << "      \"rotation\" : [" << e.mirror_eye_mesh.transform.rotation().str_gltf() << "],\n"
+                 << "      \"scale\" : " << e.mirror_eye_mesh.transform.scaling_vec().str_mat();
+#else
+            fout << "      \"matrix\" : " << e.mirror_eye_mesh.transform.arr.str_mat();
+#endif
+            fout << "\n    }";
         }
         fout << "\n  ],\n";
     }
@@ -878,7 +908,11 @@ namespace oces
         fout << "{\n"; // JSON start
 
         gltf_asset (fout, __func__);
+        #ifdef STANDALONE_NODES
+        gltf_scenes_standalone_nodes (e, fout);
+        #else
         gltf_scenes (fout);
+        #endif
         gltf_nodes (e, fout);
         gltf_materials (fout);
         gltf_meshes (e, fout);
@@ -913,7 +947,9 @@ namespace oces
             fout << "    { \"mesh\" : " << 0
                  << ", \"name\" : \"" << nodename << "\""
                  << ", \"translation\" : " << mg.transform.translation().str_mat()
-                 << ", \"scale\": " << mg.transform.scaling_vec().str_mat()
+                 << ", \"rotation\" [: " << mg.transform.rotation().str_gltf() << "]"
+                 << ", \"scale\" : " << mg.transform.scaling_vec().str_mat()
+            // or: << ", \"matrix\" : " << mg.transform.arr.str_mat()
                  << " }\n";
             fout << "  ],\n";
 
@@ -1037,6 +1073,22 @@ namespace oces
             oces::meshgroup mg = e.head_mesh;
             if (mg.colours.size() == 0) {
                 mg.colours.resize (mg.positions.size(), sm::vec<float>{ 0.2f, 0.2f, 0.2f });
+            }
+
+            write_meshgroup (mg, filename);
+        }
+
+        // Write out gltf file with just the (main) eye manifold model
+        export void write_eye_manifold (const oces::meshgroup& em, const std::string& filename)
+        {
+            if (std::filesystem::is_regular_file (filename)) {
+                std::cerr << filename << " exists already, not overwriting it\n";
+                return;
+            }
+
+            oces::meshgroup mg = em;
+            if (mg.colours.size() == 0) {
+                mg.colours.resize (mg.positions.size(), sm::vec<float>{ 0.5f, 0.5f, 0.5f });
             }
 
             write_meshgroup (mg, filename);
