@@ -5,7 +5,7 @@
   },
   "scenes" : [ { "nodes" : [ 0 ] } ],
   "nodes" : [
-    { "mesh" : 0, "name" : "head", "translation" : [0,0,0], "scale": [9.99999997e-04,9.99999997e-04,9.99999997e-04] }
+    { "mesh" : 0, "name" : "head", "translation" : [0,0,0], "scale": [9.99999997e-07,9.99999997e-07,9.99999997e-07] }
   ],
   "materials" : [ { "doubleSided" : true } ],
   "meshes" : [
