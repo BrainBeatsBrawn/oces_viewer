@@ -20,6 +20,7 @@ import mplot.vectorvisual;
 import mplot.scattervisual;
 import mplot.hexgridvisual;
 import mplot.txtvisual;
+import mplot.lengthscalevisual;
 import mplot.verticesvisual;
 import mplot.bezcurvepathvisual;
 import craysim.compoundray.eyevisual;
@@ -388,7 +389,7 @@ int main (int argc, char** argv)
     auto qvhp_v = v.addVisualModel (qvh);
     qvhp_v->setHide (v.view_options.test (viewopts::show_proj_fov) == false);
 
-    auto ep = make_eye_model (v, p_oces_reader->get_eye(), ommatidia.get(), &ommatidiaColours, nullptr, scale_factor);
+    auto ep = make_eye_model (v, peye, ommatidia.get(), &ommatidiaColours, nullptr, scale_factor);
 
     sm::vec<sm::interval<float>, 3> extn = ep->extents();
     std::cout << "Eyemodel extents: " << extn << std::endl; // 1000 times less than they really appear
@@ -554,6 +555,20 @@ int main (int argc, char** argv)
     auto tsph_p = v.addVisualModel (osv);
     tsph_p->setHide (v.view_options.test (viewopts::show_ommatidial_spheres) == false);
 
+    // For a length scale, we show 0.5 mm?
+    const float rep_dist = 0.0005 * peye->m_to_length_units_factor();
+    const std::string lstr = std::format("{:f} {}", rep_dist, peye->length_units_str());
+    auto lsv = std::make_unique<mplot::LengthscaleVisual<>> (sm::vec<float>{1.0f, -0.5f, 0.5f});
+    lsv->set_parent (v.get_id());
+    lsv->twodimensional (true);
+    lsv->scene_to_units_scale.compute_scaling (0.0f, scale_factor);
+    lsv->represented_distance = rep_dist; // 0.5 mm in our units
+    lsv->label = lstr;
+    lsv->finalize();
+    //lsv->scaleViewMatrix (scale_factor);
+    v.addVisualModel (lsv);
+
+    // Info output to stdout
     auto aar = peye->acceptance_angle_range();
     std::cout << "Acceptance angle range: "
               << (aar.min * sm::mathconst<float>::rad2deg) << " - " << (aar.max * sm::mathconst<float>::rad2deg)
@@ -561,6 +576,7 @@ int main (int argc, char** argv)
     std::cout << "Lens diameter range: " << peye->diameter_range()
               << ", mean: " << peye->diameter_mean() << std::endl;
 
+    // Info output to stdout
     oces::eye_side eside = p_oces_reader->eye.get_eye_side();
     std::cout << "The main eye is a ";
     if (eside == oces::eye_side::right) {
@@ -600,7 +616,7 @@ int main (int argc, char** argv)
                 // when we show the eye mesh, reduce the alpha of the eyevisual
                 v.eyevisual_alpha = 0.3f;
             }
-            ep = make_eye_model (v, p_oces_reader->get_eye(), ommatidia.get(), &ommatidiaColours, ep, scale_factor);
+            ep = make_eye_model (v, peye, ommatidia.get(), &ommatidiaColours, ep, scale_factor);
             last_view_options = v.view_options;
         }
         v.render();

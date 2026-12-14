@@ -273,8 +273,8 @@ export namespace oces
     // head mesh and mirrors). It contains all the information required to re-generate the gltf
     struct eye
     {
-        std::string name = {};    // e.g. sample1
-        std::string species = {}; // e.g. Catalyphis velox
+        std::string name = "unset";    // e.g. sample1
+        std::string species = "unset"; // e.g. Catalyphis velox
         std::chrono::time_point<std::chrono::system_clock> creation_date_time_utc;
 
         // To deal with different units.

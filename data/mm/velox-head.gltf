@@ -93,8 +93,8 @@
         { "normal" : "X" },
         { "position" : [0,0,0] }
       ],
-      "name" : "unknown",
-      "species" : "unknown",
+      "name" : "cvelox1_mm",
+      "species" : "Cataglyphis Velox",
       "length_units" : "mm",
       "eyes" : [
       {

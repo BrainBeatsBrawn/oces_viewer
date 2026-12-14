@@ -458,6 +458,7 @@ export namespace oces
                     }
                 }
 
+                // Read the creation date from "OCES_eyes"
                 if (ev.Has("creationDatetime")) {
                     try {
                         std::string dtstr = ev.Get("creationDatetime").Get<std::string>();
@@ -470,32 +471,50 @@ export namespace oces
                     } catch (const std::exception& _e) {}
                 }
 
-                // Read "mirrorPlanes" from "OCES_eyes"
+                // Read name, species and other metdata data from "OCES_eyes"
+                if (ev.Has("name")) {
+                    if (ev.Get("name").IsString()) {
+                        this->eye.name = ev.Get("name").Get<std::string>();
+                    } // else leave eye.name as its default value (unset)
+                }
+                if (ev.Has("species")) {
+                    if (ev.Get("species").IsString()) {
+                        this->eye.species = ev.Get("species").Get<std::string>();
+                    }
+                }
+                if (ev.Has("length_units")) {
+                    if (ev.Get("length_units").IsString()) {
+                        this->eye.set_length_units (ev.Get("length_units").Get<std::string>());
+                    }
+                }
+
+                // Read mirror plane information from "OCES_eyes"
                 if (ev.Has("mirrorPlanes")) {
                     auto mplanes = ev.Get("mirrorPlanes");
                     if (mplanes.IsArray()) {
                         for (size_t i = 0; i < mplanes.Size(); ++i) {
                             oces::plane mp;
-                            if (mplanes.Get(i).Get("normal").Get<std::string>() == "X"
-                                || mplanes.Get(i).Get("normal").Get<std::string>() == "FRONTAL"
-                                || mplanes.Get(i).Get("normal").Get<std::string>() == "LEFT"
-                                || mplanes.Get(i).Get("normal").Get<std::string>() == "RIGHT") {
+                            std::string mp_normal_str = mplanes.Get(i).Get("normal").Get<std::string>();
+                            if (mp_normal_str == "X"
+                                || mp_normal_str == "FRONTAL"
+                                || mp_normal_str == "LEFT"
+                                || mp_normal_str == "RIGHT") {
                                 mp.normal = sm::vec<float>::ux();
-                            } else if (mplanes.Get(i).Get("normal").Get<std::string>() == "Y"
-                                       || mplanes.Get(i).Get("normal").Get<std::string>() == "TRANSVERSE"
-                                       || mplanes.Get(i).Get("normal").Get<std::string>() == "DORSOVENTRAL"
-                                       || mplanes.Get(i).Get("normal").Get<std::string>() == "UP"
-                                       || mplanes.Get(i).Get("normal").Get<std::string>() == "DOWN") {
+                            } else if (mp_normal_str == "Y"
+                                       || mp_normal_str == "TRANSVERSE"
+                                       || mp_normal_str == "DORSOVENTRAL"
+                                       || mp_normal_str == "UP"
+                                       || mp_normal_str == "DOWN") {
                                 mp.normal = sm::vec<float>::uy();
-                            } else if (mplanes.Get(i).Get("normal").Get<std::string>() == "Z"
-                                       || mplanes.Get(i).Get("normal").Get<std::string>() == "SAGITTAL"
-                                       || mplanes.Get(i).Get("normal").Get<std::string>() == "ANTERIOR"
-                                       || mplanes.Get(i).Get("normal").Get<std::string>() == "POSTERIOR"
-                                       || mplanes.Get(i).Get("normal").Get<std::string>() == "ANTEPOSTERIOR"
-                                       || mplanes.Get(i).Get("normal").Get<std::string>() == "FORWARD"
-                                       || mplanes.Get(i).Get("normal").Get<std::string>() == "BACKWARD"
-                                       || mplanes.Get(i).Get("normal").Get<std::string>() == "FRONT"
-                                       || mplanes.Get(i).Get("normal").Get<std::string>() == "BACK") {
+                            } else if (mp_normal_str == "Z"
+                                       || mp_normal_str == "SAGITTAL"
+                                       || mp_normal_str == "ANTERIOR"
+                                       || mp_normal_str == "POSTERIOR"
+                                       || mp_normal_str == "ANTEPOSTERIOR"
+                                       || mp_normal_str == "FORWARD"
+                                       || mp_normal_str == "BACKWARD"
+                                       || mp_normal_str == "FRONT"
+                                       || mp_normal_str == "BACK") {
                                 mp.normal = sm::vec<float>::uz();
                             } else {
                                 // could also be an array of 3 numbers to specify a normal vector
