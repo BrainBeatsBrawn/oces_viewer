@@ -224,7 +224,6 @@ int main (int argc, char** argv)
     ap.ParseCLI (argc, argv);
 
     std::string filename = "";
-
     if (a_fname) {
         filename = args::get (a_fname);
     } else {

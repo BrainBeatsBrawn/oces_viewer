@@ -4,6 +4,8 @@
 
 #include <iostream>
 #include <string>
+#define ARGS_NOEXCEPT 1
+#include <args/args.hxx> // github.com/Taywee/args
 
 import oces.reader;
 import oces.writer;
@@ -23,14 +25,21 @@ namespace local
 
 int main (int argc, char** argv)
 {
-    if (argc < 2) {
-        std::cout << "Usage: " << argv[0] << " path/to/oces_file.gltf [-6]\n--\n"
-                  << "Reads OCES file and writes the compound-ray .eye file.\n"
-                  << "Also optionally writes a compound-ray file for the hex-equivalent\n"
-                  << "eye, along with an sm::hexgrid HDF5 file if the -6 option is passed.\n";
+    args::ArgumentParser ap ("csv2oces", "Reads OCES file and writes the compound-ray .eye file.\n"
+                             "Also optionally writes a compound-ray file for the hex-equivalent\n"
+                             "eye, along with an sm::hexgrid HDF5 file if the -6 option is passed.\n"
+                             "Reads OCES file and writes out CSV and glTF files");
+    args::ValueFlag<std::string> a_fname (ap, "filepath", "path/to/oces_file.gltf", {'f'});
+    args::Flag a_hexy (ap, "hexy", "Output a hex equivalent .heye file", {'6', "hexy"});
+    ap.ParseCLI (argc, argv);
+
+    std::string filename = "";
+    if (a_fname) {
+        filename = args::get (a_fname);
+    } else {
+        std::cerr << ap;
         return -1;
     }
-    std::string filename (argv[1]);
 
     oces::reader oces_reader (filename);
 
