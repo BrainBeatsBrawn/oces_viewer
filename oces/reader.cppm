@@ -47,6 +47,42 @@ export import oces.hexeye;
 
 export namespace oces
 {
+    /**
+     * Read the time from dtstr in the format we use (RFC3339), with the option to be more relaxed
+     * about the time format.
+     */
+    std::chrono::time_point<std::chrono::system_clock> read_rfc3339 (const std::string& dtstr, const bool be_relaxed = false)
+    {
+#ifdef __APPLE__
+        // Apple with brew installed clang does not like parse, so use std::get_time, something like:
+        std::istringstream in{dtstr};
+        std::tm tm1 = {};
+        in >> std::get_time (&tm1, "%Y-%m-%dT%H:%M:%SZ");
+        if (in.fail()) {
+            if (be_relaxed) { // Try a more relaxed parse
+                std::istringstream in_rlx{dtstr};
+                in_rlx >> std::get_time (&tm1, "%Y-%m-%d %H:%M:%S");
+                if (in_rlx.fail()) { throw std::runtime_error ("Failed to read the time string"); }
+            } else { throw std::runtime_error ("Failed to read the RFC3339 time string"); }
+        }
+        std::time_t tt = std::mktime (&tm1); // Converts std::tm to std::time_t
+        const auto tp = std::chrono::system_clock::from_time_t (tt); // Convert time_t to chrono sys_time:
+        return tp;
+#else
+        std::istringstream in{dtstr};
+        std::chrono::sys_time<std::chrono::nanoseconds> tp;
+        in >> std::chrono::parse ("%FT%TZ", tp);
+        if (in.fail()) {
+            if (be_relaxed) { // Try a more relaxed parse
+                std::istringstream in_rlx{dtstr};
+                in_rlx >> std::chrono::parse ("%F %T", tp);
+                if (in_rlx.fail()) { throw std::runtime_error ("Failed to read the time string"); }
+            } else { throw std::runtime_error ("Failed to read the RFC3339 time string"); }
+        }
+        return std::chrono::time_point_cast<std::chrono::system_clock::duration> (tp);
+#endif
+    }
+
     namespace gltf
     {
         /**
@@ -464,12 +500,7 @@ export namespace oces
                 if (ev.Has("creationDatetime")) {
                     try {
                         std::string dtstr = ev.Get("creationDatetime").Get<std::string>();
-                        // Turn dtstr into a time point
-                        std::cout << "creationDatetime: " << dtstr << std::endl;
-                        std::chrono::sys_time<std::chrono::nanoseconds> tp;
-                        std::istringstream in{dtstr};
-                        in >> std::chrono::parse ("%F %T", tp);
-                        this->eye.creation_date_time_utc = std::chrono::time_point_cast<std::chrono::system_clock::duration> (tp);
+                        this->eye.creation_date_time_utc = oces::read_rfc3339 (dtstr);
                     } catch (const std::exception& _e) {}
                 }
 
@@ -804,22 +835,10 @@ export namespace oces
                         this->eye.set_length_units (tokens[1]);
                     } else if (tokens[0] == "creationDatetime") {
                         try {
-                            std::string dtstr = tokens[1];
-                            std::istringstream in{dtstr};
-#ifdef __APPLE__
-                            // Apple does not like parse, so use std::get_time
-                            std::tm tm1 = {};
-                            in >> std::get_time (&tm1, "%Y-%m-%d %H:%M:%S");
-                            // Convert std::tm to std::time_t
-                             std::time_t tt = std::mktime (&tm1);
-                            // Convert time_t to chrono sys_time:
-                            const auto tp = std::chrono::system_clock::from_time_t (tt);
-#else
-                            std::chrono::sys_time<std::chrono::nanoseconds> tp;
-                            in >> std::chrono::parse ("%F %T", tp);
-#endif
-                            this->eye.creation_date_time_utc = std::chrono::time_point_cast<std::chrono::system_clock::duration> (tp);
-                        } catch (const std::exception& _e) {}
+                            this->eye.creation_date_time_utc = oces::read_rfc3339 (tokens[1], true); // format in CSV not required to be RFC3339
+                        } catch (const std::exception& _e) {
+                            std::cerr << "Ignoring exception reading time: " << _e.what() << std::endl;
+                        }
                     }
                 } catch (const std::exception& e) {
                     std::cerr << "Line " << line << " could not be read: " << e.what() << std::endl;

@@ -9,6 +9,7 @@ module;
 #include <filesystem>
 #include <vector>
 #include <cmath>
+#include <format>
 
 export module oces.writer;
 
@@ -113,9 +114,9 @@ namespace oces
                 // creation date
                 if (e.creation_date_initialized() == false) {
                     const std::chrono::time_point<std::chrono::system_clock> tp_utc { std::chrono::system_clock::now() };
-                    fout_eye << "creationDatetime," << tp_utc << "\n";
+                    fout_eye << std::format ("creationDatetime,{:%FT%TZ}\n", std::chrono::floor<std::chrono::seconds>(tp_utc));
                 } else {
-                    fout_eye << "creationDatetime," << e.creation_date_time_utc << "\n";
+                    fout_eye << std::format ("creationDatetime,{:%FT%TZ}\n", std::chrono::floor<std::chrono::seconds>(e.creation_date_time_utc));
                 }
 
                 fout_eye.close();
@@ -380,9 +381,9 @@ namespace oces
 
         if (e.creation_date_initialized() == false) {
             const std::chrono::time_point<std::chrono::system_clock> tp_utc { std::chrono::system_clock::now() };
-            fout << "      \"creationDatetime\" : \"" << tp_utc << "\",\n";
+            fout << std::format ("      \"creationDatetime\" : \"{:%FT%TZ}\",\n", std::chrono::floor<std::chrono::seconds>(tp_utc));
         } else {
-            fout << "      \"creationDatetime\" : \"" << e.creation_date_time_utc << "\",\n";
+            fout << std::format ("      \"creationDatetime\" : \"{:%FT%TZ}\",\n", std::chrono::floor<std::chrono::seconds>(e.creation_date_time_utc));
         }
         fout << "      \"version\" : \"" << oces::version_string() << "\",\n"
              << "      \"mirrorPlanes\" : [\n";

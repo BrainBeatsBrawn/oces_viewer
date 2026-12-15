@@ -5,12 +5,12 @@ module;
 #include <cstdint>
 #include <vector>
 #include <string>
-#include <sstream>
 #include <fstream>
 #include <chrono>
 #include <map>
 #include <set>
 #include <cmath>
+#include <format>
 
 export module oces.eye;
 
@@ -375,9 +375,12 @@ export namespace oces
 
         std::string creation_date_str() const
         {
-            std::stringstream dss;
-            dss << this->creation_date_time_utc;
-            return dss.str();
+            return std::format ("{:%F %T}", std::chrono::floor<std::chrono::seconds>(this->creation_date_time_utc));
+        }
+
+        std::string creation_date_rfc3339() const
+        {
+            return std::format ("{:%FT%TZ}", std::chrono::floor<std::chrono::seconds>(this->creation_date_time_utc));
         }
 
         std::int32_t length_units_exponent () const { return oces::length_units_exponent (this->units); }
