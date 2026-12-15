@@ -401,7 +401,12 @@ int main (int argc, char** argv)
     std::cout << "Eyemodel extents: " << extn << std::endl; // 1000 times less than they really appear
 
     // Place a colour bar for the ommtidia index
-    auto cbv = std::make_unique<mplot::ColourBarVisual<float>>(sm::vec<>{extn[0].max * scale_factor, extn[1].min * scale_factor, 0.0f});
+    float cb_x = extn[0].max * scale_factor;
+    // Line it up with the TxtVisual
+    std::cout << "cb_x = " << cb_x << std::endl;
+    if (cb_x < 1.0f) { cb_x = 1.0f; }
+
+    auto cbv = std::make_unique<mplot::ColourBarVisual<float>>(sm::vec<>{cb_x, extn[1].min * scale_factor, 0.0f});
     cbv->set_parent (v.get_id());
     cbv->orientation = mplot::colourbar_orientation::horizontal;
     cbv->tickside = mplot::colourbar_tickside::right_or_below;
@@ -422,7 +427,7 @@ int main (int argc, char** argv)
                                                                  p_oces_reader->eye.name,
                                                                  p_oces_reader->eye.length_units_str(),
                                                                  p_oces_reader->eye.creation_date_str()),
-                                                    sm::vec<float>{1.0f, 0.0f, 0.5f}, mplot::TextFeatures (0.04f));
+                                                    sm::vec<float>{1.0f, 0.0f, 0.0f}, mplot::TextFeatures (0.04f));
     tv->set_parent (v.get_id());
     tv->tf.line_spacing = 1.8f; // larger than the default 1.4f
     tv->twodimensional (true);
@@ -567,7 +572,7 @@ int main (int argc, char** argv)
     // For a length scale, we show 0.5 mm?
     const float rep_dist = 0.0005 * peye->m_to_length_units_factor();
     const std::string lstr = std::format("{} {}", rep_dist, peye->length_units_str());
-    auto lsv = std::make_unique<mplot::LengthscaleVisual<>> (sm::vec<float>{1.0f, 0.2f, 0.5f});
+    auto lsv = std::make_unique<mplot::LengthscaleVisual<>> (sm::vec<float>{1.0f, 0.2f, 0.0f});
     lsv->set_parent (v.get_id());
     lsv->twodimensional (true);
     lsv->width = 0.015f;
