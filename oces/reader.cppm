@@ -431,14 +431,6 @@ export namespace oces
 
                     for (size_t i = 0; i < eyes.Size(); ++i) {
                         // Process eye
-                        if (eyes.Get(i).Get("type").Get<std::string>() != "POINT_OMMATIDIAL") {
-                            if (quiet == false) {
-                                std::cerr << "Don't know how to process an OCES eye of type '"
-                                          << eyes.Get(i).Get("type").Get<std::string>() << "'\n";
-                            }
-                            continue;
-                        }
-
                         auto op = eyes.Get(i).Get("ommatidialProperties");
 
                         if (!op.IsObject()) {

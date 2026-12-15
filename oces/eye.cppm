@@ -666,6 +666,9 @@ export namespace oces
             this->compute_projections_on_eye_plane();
             // construct eyemesh after compute_eye_plane
             this->construct_eyemesh(); // using projected data, then unproject.
+            if (this->head_mesh.colours.empty()) {
+                this->head_mesh.single_colour = {0.345f, 0.122f, 0.082f}; // a reddish colour
+            }
             this->compute_central();
             this->ready = true;
         }
@@ -715,7 +718,7 @@ export namespace oces
 
             // Now apply the transformation to get the eye mesh back to the right location (that is, not centred on the origin)
             this->eye_mesh.transform = this->eye_plane.eye_to_oces;
-
+            this->eye_mesh.single_colour = { 0.567f, 0.587f, 0.24f }; // a yellowish colour for the eye mesh
             if (!this->mirrors.empty()) {
                 // Finally, copy into another mesh for the mirror eye
                 this->mirror_eye_mesh = this->eye_mesh;

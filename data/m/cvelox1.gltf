@@ -3,6 +3,37 @@
     "generator" : "https://github.com/BrainBeatsBrawn/oces_viewer [version 0.1], module oces.writer, function write",
     "version" : "2.0"
   },
+  "extensionsUsed" : [ "OCES" ],
+  "extensions" : {
+    "OCES" : {
+      "generator" : { "program" : "oces::writer", "version" : "0.1" },
+      "creationDatetime" : "2026-05-13T19:56:00Z",
+      "version" : "0.1",
+      "mirrorPlanes" : [
+        { "normal" : "X" },
+        { "position" : [0,0,0] }
+      ],
+      "name" : "cvelox1_m",
+      "species" : "Cataglyphis Velox",
+      "length_units" : "m",
+      "eyes" : [
+      {
+        "ommatidialProperties" : {
+          "POSITION" : 0,
+          "ORIENTATION" : 1,
+          "FOCAL_OFFSET" : 2,
+          "DIAMETER" : 3
+        }
+      }
+      ],
+      "ommatidialProperties" : [
+        { "type" : "ACCESSOR", "value" : 0 },
+        { "type" : "ACCESSOR", "value" : 1 },
+        { "type" : "ACCESSOR", "value" : 2 },
+        { "type" : "ACCESSOR", "value" : 4 }
+      ]
+    }
+  },
   "scenes" : [ { "nodes" : [ 0 ] } ],
   "nodes" : [
     {
@@ -79,38 +110,6 @@
       ]
     }
   ],
-  "extensionsUsed" : [ "OCES" ],
-  "extensions" : {
-    "OCES" : {
-      "generator" : { "program" : "oces::writer", "version" : "0.1" },
-      "creationDatetime" : "2026-05-13T19:56:00Z",
-      "version" : "0.1",
-      "mirrorPlanes" : [
-        { "normal" : "X" },
-        { "position" : [0,0,0] }
-      ],
-      "name" : "cvelox1_m",
-      "species" : "Cataglyphis Velox",
-      "length_units" : "m",
-      "eyes" : [
-      {
-        "type" : "POINT_OMMATIDIAL",
-        "ommatidialProperties" : {
-          "POSITION" : 0,
-          "ORIENTATION" : 1,
-          "FOCAL_OFFSET" : 2,
-          "DIAMETER" : 3
-        }
-      }
-      ],
-      "ommatidialProperties" : [
-        { "type" : "ACCESSOR", "value" : 0 },
-        { "type" : "ACCESSOR", "value" : 1 },
-        { "type" : "ACCESSOR", "value" : 2 },
-        { "type" : "ACCESSOR", "value" : 4 }
-      ]
-    }
-  },
   "accessors" : [
     { "bufferView" : 0, "$comment" : "ommatidial lens positions",
       "componentType" : 5126, "type" : "VEC3", "count" : 915,

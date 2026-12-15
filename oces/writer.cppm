@@ -193,17 +193,6 @@ namespace oces
         fout << "  \"scenes\" : [ { \"nodes\" : [ 0 ] } ],\n";
     }
 
-#if 0
-    // OCES-specific scenes section generation with 2 or 3 nodes for head, eye and mirror eye.
-    void gltf_scenes_standalone_nodes (const oces::eye& e, std::ofstream& fout)
-    {
-        // The head is a standalone node, the eye is standalone and the mirror eye is also standalone.
-        fout << "  \"scenes\" : [ { \"nodes\" : [ 0, 1";
-        if (!e.mirror_eye_mesh.empty()) { fout << ", 2"; }
-        fout << " ] } ],\n";
-    }
-#endif
-
     //! Output a nodes section of glTF
     void gltf_nodes (const oces::eye& e, std::ofstream& fout)
     {
@@ -408,9 +397,6 @@ namespace oces
              << "      \"length_units\" : \"" << e.length_units_str() << "\",\n"
              << "      \"eyes\" : [\n"
              << "      {\n"
-        // For now, any eye is of type POINT_OMMATIDIAL. I think we should lose SPHERICAL and
-        // SURFACE_PROPERTIES as being unnecessary. That would be this 'type' field would go.
-             << "        \"type\" : \"POINT_OMMATIDIAL\",\n"
              << "        \"ommatidialProperties\" : {\n" // Columns of the ommatidia table
              << "          \"POSITION\" : 0,\n"
              << "          \"ORIENTATION\" : 1,\n"
@@ -913,11 +899,11 @@ namespace oces
         fout << "{\n"; // JSON start
 
         gltf_asset (fout, __func__);
+        gltf_oces_extension (e, fout);
         gltf_scenes (fout);
         gltf_nodes (e, fout);
         gltf_materials (fout);
         gltf_meshes (e, fout);
-        gltf_oces_extension (e, fout);
         gltf_buffers (e, fout);
 
         fout << "}\n"; // JSON end

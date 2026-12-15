@@ -140,13 +140,6 @@ oces::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oces_eye,
 {
     if (ep != nullptr) { v.removeVisualModel (ep); }
 
-    // Set a fixed colour for head mesh
-    oces_eye->head_mesh.single_colour = {0.345f, 0.122f, 0.082f};
-
-    // Set a fixed colour for eye mesh
-    oces_eye->eye_mesh.single_colour = {0.745f, 0.022f, 0.182f};
-    oces_eye->mirror_eye_mesh.single_colour = {0.245f, 0.022f, 0.782f};
-
     auto eyevm = std::make_unique<oces::EyeVisual<>> (sm::vec<>{}, ommatidiaColours, ommatidia);
     eyevm->set_parent (v.get_id());
     eyevm->name = "CompoundRay Eye";
