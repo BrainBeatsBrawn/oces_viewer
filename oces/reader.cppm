@@ -496,7 +496,7 @@ export namespace oces
                     } catch (const std::exception& _e) {}
                 }
 
-                // Read name, species and other metdata data from "OCES"
+                // Read name, species and other metadata data from "OCES"
                 if (ev.Has("name")) {
                     if (ev.Get("name").IsString()) {
                         this->eye.name = ev.Get("name").Get<std::string>();

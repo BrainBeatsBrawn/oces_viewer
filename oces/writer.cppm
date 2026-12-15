@@ -263,7 +263,12 @@ namespace oces
                 fout << "      \"name\":\"mirror-eye (right)\",\n";
             }
             fout << "      \"mesh\":" << mi++ << ",\n"
-                 << "      \"matrix\" : " << e.mirror_eye_mesh.transform.arr.str_mat()
+                 << "      \"matrix\" : " << e.mirror_eye_mesh.transform.arr.str_mat() << ",\n"
+                 << "      \"extensions\" : {\n"
+                 << "        \"OCES\" : {\n"
+                 << "          \"mirrorEye\" : 0\n"
+                 << "        }\n"
+                 << "      }\n"
                  << "\n    }";
         }
         fout << "\n  ],\n";
@@ -377,6 +382,7 @@ namespace oces
         fout << "      \"version\" : \"" << oces::version_string() << "\",\n"
              << "      \"mirrorPlanes\" : [\n";
         // for each e.mirrorPlanes...
+        bool first_mirror = true;
         for (const oces::plane& mp : e.mirrorplanes) {
             std::string nstr = {};
             if (mp.normal == sm::vec<float, 3>::ux()) {
@@ -388,10 +394,14 @@ namespace oces
             } else {
                 nstr = mp.normal.str_mat(); // yields [ x, y, z ] which is glTF compatible
             }
-            fout << "        { \"normal\" : " << nstr << " },\n"
-                 << "        { \"position\" : " << mp.origin.str_mat() << " }\n";
+            if (!first_mirror) {
+                fout << ",\n";
+            } else {
+                first_mirror = false;
+            }
+            fout << "        { \"normal\" : " << nstr << ", \"position\" : " << mp.origin.str_mat() << " }";
         }
-        fout << "      ],\n"
+        fout << "\n      ],\n"
              << "      \"name\" : \"" << e.name << "\",\n"
              << "      \"species\" : \"" << e.species << "\",\n"
              << "      \"length_units\" : \"" << e.length_units_str() << "\",\n"
