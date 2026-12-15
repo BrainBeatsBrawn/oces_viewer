@@ -53,10 +53,8 @@ set(OCES_VM_MODULES
   ${MPLOT_SOURCE_DIR}/mplot/VectorVisual.cppm
   ${MPLOT_SOURCE_DIR}/mplot/ScatterVisual.cppm
   ${MPLOT_SOURCE_DIR}/mplot/BezCurvePathVisual.cppm
-  # Craysim provides the EyeVisual
-  ${PROJECT_SOURCE_DIR}/extern/craysim/modules/compoundray/Ommatidium.cppm
-  ${PROJECT_SOURCE_DIR}/extern/craysim/modules/compoundray/ommatidia_datamodel.cppm
-  ${PROJECT_SOURCE_DIR}/extern/craysim/modules/compoundray/EyeVisual.cppm
+  ${PROJECT_SOURCE_DIR}/oces/ommatidia_datamodel.cppm
+  ${PROJECT_SOURCE_DIR}/oces/eyevisual.cppm
 )
 
 # View the eye with a mathplot-based program

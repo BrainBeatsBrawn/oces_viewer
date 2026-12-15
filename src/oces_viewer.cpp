@@ -23,7 +23,7 @@ import mplot.txtvisual;
 import mplot.lengthscalevisual;
 import mplot.verticesvisual;
 import mplot.bezcurvepathvisual;
-import craysim.compoundray.eyevisual;
+import oces.eyevisual;
 import sm.flags;
 import sm.centroid;
 
@@ -133,10 +133,10 @@ protected:
 };
 
 // Helper to make (and remake) the eye model
-craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oces_eye,
-                                                   std::vector<craysim::compoundray::Ommatidium>* ommatidia,
-                                                   std::vector<std::array<float, 3>>* ommatidiaColours,
-                                                   craysim::compoundray::EyeVisual<>* ep, const float scale_factor)
+oces::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oces_eye,
+                                   std::vector<oces::ommatidium>* ommatidia,
+                                   std::vector<std::array<float, 3>>* ommatidiaColours,
+                                   oces::EyeVisual<>* ep, const float scale_factor)
 {
     if (ep != nullptr) { v.removeVisualModel (ep); }
 
@@ -147,16 +147,16 @@ craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oce
     oces_eye->eye_mesh.single_colour = {0.745f, 0.022f, 0.182f};
     oces_eye->mirror_eye_mesh.single_colour = {0.245f, 0.022f, 0.782f};
 
-    auto eyevm = std::make_unique<craysim::compoundray::EyeVisual<>> (sm::vec<>{}, ommatidiaColours, ommatidia);
+    auto eyevm = std::make_unique<oces::EyeVisual<>> (sm::vec<>{}, ommatidiaColours, ommatidia);
     eyevm->set_parent (v.get_id());
     eyevm->name = "CompoundRay Eye";
     eyevm->show_cones = true;
 
-    [[maybe_unused]] auto ptype = craysim::compoundray::EyeVisual<>::projection_type::equirectangular; // mercator, equirectangular or cassini
+    [[maybe_unused]] auto ptype = oces::EyeVisual<>::projection_type::equirectangular; // mercator, equirectangular or cassini
     if (v.projstr.find ("merc") != std::string::npos) {
-        ptype = craysim::compoundray::EyeVisual<>::projection_type::mercator;
+        ptype = oces::EyeVisual<>::projection_type::mercator;
     } else if (v.projstr.find ("cass") != std::string::npos) {
-        ptype = craysim::compoundray::EyeVisual<>::projection_type::cassini;
+        ptype = oces::EyeVisual<>::projection_type::cassini;
     }
 
     // Control the location of the 2D projections (-d option)
@@ -185,17 +185,10 @@ craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oce
     eyevm->border_width = 100 * std::numeric_limits<float>::epsilon();
     eyevm->show_fov = v.view_options.test (viewopts::show_fov);
     eyevm->pre_set_cone_length (0.005f * oces_eye->m_to_length_units_factor());
-    // To be a separate model, too
-    if (v.view_options.test (viewopts::show_head)) {
-        // When reading the head mesh from the gltf, it will always read a meshgroup in units 'meters'.
-        mplot::meshgroup head_in_length_units = *reinterpret_cast<mplot::meshgroup*>(&oces_eye->head_mesh);
-        head_in_length_units.transform.scale (oces_eye->m_to_length_units_factor());
-        eyevm->addMeshgroup (head_in_length_units);
-    }
     eyevm->setAlpha (v.eyevisual_alpha);
     eyevm->finalize();
 
-    craysim::compoundray::EyeVisual<>* _ep = v.addVisualModel (eyevm);
+    oces::EyeVisual<>* _ep = v.addVisualModel (eyevm);
     _ep->scaleViewMatrix (scale_factor); // Tiny ant eyes are scaled by a big factor to be in more useable model units
     v.view_options.reset (viewopts::needs_update);
     return _ep;
@@ -265,7 +258,7 @@ int main (int argc, char** argv)
     }
 
     // Now view
-    auto v = OcesVisual(1024, 768, "craysim::compoundray::EyeVisual");
+    auto v = OcesVisual(1024, 768, "OCES viewer");
     v.lightingEffects (true);
 
     // Set some options in OcesVisual
@@ -315,42 +308,19 @@ int main (int argc, char** argv)
     v.view_options.set (viewopts::show_hexequiv, true);
     v.view_options.set (viewopts::show_hexequiv_mirr, false);
 
-    // We read the information from the eye file into a vector of Ommatidium objects.  Ommatidium is
-    // defined in "cameras/CompoundEyeDataTypes.h" in compound ray, mplot::Ommatidium is a
-    // mplot/Seb's maths style equivalent. It contains 2 3D float vectors and two scalar floating point
-    // values.
-    auto ommatidia = std::make_unique<std::vector<craysim::compoundray::Ommatidium>>();
+    // The OCES eye has a vector of ommatidium objects. Here's an associated vector of colours to show.
     std::vector<std::array<float, 3>> ommatidiaColours;
 
     // Get a pointer to the main eye from the reader (may be original or the hexy eye)
     oces::eye* peye = p_oces_reader->get_eye();
 
-    // Copy data into the ommatidia data structure
-    ommatidia->resize (peye->ommatidia.size());
-    std::cerr << "Copying " << peye->ommatidia.size() << " ommatidia\n";
-    for (size_t i = 0; i < peye->ommatidia.size(); ++i) {
-        (*ommatidia)[i].relativePosition = peye->ommatidia[i].position;
-        (*ommatidia)[i].relativeDirection = peye->ommatidia[i].orientation;
-        (*ommatidia)[i].focalPointOffset = peye->ommatidia[i].focal_offset;
-        (*ommatidia)[i].acceptanceAngleRadians = peye->ommatidia[i].acceptance_angle;
-    }
-    if (a_verbose) {
-        for (size_t i = 0; i < peye->ommatidia.size(); ++i) {
-            std::cout << "ommatidium[" << i << "]: posn = " <<  peye->ommatidia[i].position
-                      << ",  orientn = " << peye->ommatidia[i].orientation
-                      << ",  fo = " << peye->ommatidia[i].focal_offset
-                      << ",  aa = " << peye->ommatidia[i].acceptance_angle
-                      << std::endl;
-        }
-    }
-
     // Make some dummy data to demo the eye
     sm::vvec<float> ommatidiaData;
-    ommatidiaData.linspace (0, 1, ommatidia->size());
+    ommatidiaData.linspace (0, 1, peye->ommatidia.size());
     // Colour it with a colour map
     mplot::ColourMap cm (mplot::ColourMapType::Plasma);
-    ommatidiaColours.resize (ommatidia->size());
-    for (size_t i = 0; i < ommatidia->size(); ++i) {
+    ommatidiaColours.resize (peye->ommatidia.size());
+    for (size_t i = 0; i < peye->ommatidia.size(); ++i) {
         ommatidiaColours[i] = cm.convert (ommatidiaData[i]);
     }
 
@@ -395,18 +365,10 @@ int main (int argc, char** argv)
     auto qvhp_v = v.addVisualModel (qvh);
     qvhp_v->setHide (v.view_options.test (viewopts::show_proj_fov) == false);
 
-    auto ep = make_eye_model (v, peye, ommatidia.get(), &ommatidiaColours, nullptr, scale_factor);
-
-    sm::vec<sm::interval<float>, 3> extn = ep->extents();
-    std::cout << "Eyemodel extents: " << extn << std::endl; // 1000 times less than they really appear
+    auto ep = make_eye_model (v, peye, &peye->ommatidia, &ommatidiaColours, nullptr, scale_factor);
 
     // Place a colour bar for the ommtidia index
-    float cb_x = extn[0].max * scale_factor;
-    // Line it up with the TxtVisual
-    std::cout << "cb_x = " << cb_x << std::endl;
-    if (cb_x < 1.0f) { cb_x = 1.0f; }
-
-    auto cbv = std::make_unique<mplot::ColourBarVisual<float>>(sm::vec<>{cb_x, extn[1].min * scale_factor, 0.0f});
+    auto cbv = std::make_unique<mplot::ColourBarVisual<float>>(sm::vec<>{1.0f, -0.5f, 0.0f});
     cbv->set_parent (v.get_id());
     cbv->orientation = mplot::colourbar_orientation::horizontal;
     cbv->tickside = mplot::colourbar_tickside::right_or_below;
@@ -414,8 +376,8 @@ int main (int argc, char** argv)
     cbv->width = 0.08f;
     cbv->length = 0.5f;
     cbv->tf.fontsize = 0.04f;
-    cbv->scale.compute_scaling (0.0f, static_cast<float>(ommatidia->size() - 1));
-    cbv->addLabel ("Omm. index 0-" + std::to_string (ommatidia->size() - 1),
+    cbv->scale.compute_scaling (0.0f, static_cast<float>(peye->ommatidia.size() - 1));
+    cbv->addLabel ("Omm. index 0-" + std::to_string (peye->ommatidia.size() - 1),
                    sm::vec<>{0, 0.15f, 0}, mplot::TextFeatures(0.05f));
     cbv->finalize();
     auto cbvp = v.addVisualModel (cbv);
@@ -423,10 +385,8 @@ int main (int argc, char** argv)
 
     // Show metadata text
     auto tv = std::make_unique<mplot::TxtVisual<>> (std::format ("species: {}\nname: {}\nLength units: {}\ncreationDatetime: {}",
-                                                                 p_oces_reader->eye.species,
-                                                                 p_oces_reader->eye.name,
-                                                                 p_oces_reader->eye.length_units_str(),
-                                                                 p_oces_reader->eye.creation_date_str()),
+                                                                 peye->species, peye->name, peye->length_units_str(),
+                                                                 peye->creation_date_str()),
                                                     sm::vec<float>{1.0f, 0.0f, 0.0f}, mplot::TextFeatures (0.04f));
     tv->set_parent (v.get_id());
     tv->tf.line_spacing = 1.8f; // larger than the default 1.4f
@@ -447,9 +407,9 @@ int main (int argc, char** argv)
         constexpr bool show_eye_plane = false;
         if constexpr (show_eye_plane) {
             // The scaling factor is that used to scale the ant eye
-            auto pvm = std::make_unique<mplot::PlaneVisual<>>(scale_factor * p_oces_reader->eye.eye_plane.p.origin);
+            auto pvm = std::make_unique<mplot::PlaneVisual<>>(scale_factor * peye->eye_plane.p.origin);
             pvm->set_parent (v.get_id());
-            pvm->normal = p_oces_reader->eye.eye_plane.p.normal;
+            pvm->normal = peye->eye_plane.p.normal;
             pvm->show_normal = false;
             pvm->colour = mplot::colour::grey70;
             pvm->dim1 = 1.0;
@@ -458,13 +418,13 @@ int main (int argc, char** argv)
             v.addVisualModel (pvm);
         }
 
-        sm::vvec<float> zdata (p_oces_reader->eye.eye_plane_coordinates.size());
+        sm::vvec<float> zdata (peye->eye_plane_coordinates.size());
         for (std::uint32_t i = 0; i < zdata.size(); ++i) {
-            zdata[i] = p_oces_reader->eye.eye_plane_coordinates[i][2];
+            zdata[i] = peye->eye_plane_coordinates[i][2];
         }
         auto sv = std::make_unique<mplot::ScatterVisual<float>> (sm::vec<>{});
         sv->set_parent (v.get_id());
-        sv->setDataCoords (&p_oces_reader->eye.eye_plane_coordinates);
+        sv->setDataCoords (&peye->eye_plane_coordinates);
         sv->setScalarData (&zdata);
         sv->radiusFixed = 0.000001f;
         sv->cm.setType (mplot::ColourMapType::Jet);
@@ -476,11 +436,11 @@ int main (int argc, char** argv)
 
         // Just the central omms
         sm::vvec<sm::vec<float>> c_omms;
-        auto thecentroid = sm::algo::centroid (p_oces_reader->eye.eye_plane_coordinates);
+        auto thecentroid = sm::algo::centroid (peye->eye_plane_coordinates);
         c_omms.push_back (thecentroid);
-        c_omms.push_back (p_oces_reader->heye.eye.eye_plane_coordinates[p_oces_reader->eye.central_omm]);
+        c_omms.push_back (p_oces_reader->heye.eye.eye_plane_coordinates[peye->central_omm]);
         for (std::uint32_t k = 0; k < 6; ++k) {
-            c_omms.push_back (p_oces_reader->eye.central_neighbours[k]);
+            c_omms.push_back (peye->central_neighbours[k]);
         }
         sm::vvec<float> c_ommsz (c_omms.size(), 0.0f);
         c_ommsz[0] = 1.0f; // yellow centroid
@@ -536,8 +496,8 @@ int main (int argc, char** argv)
 
     // If in show-the-mesh mode add these:
     mplot::VerticesVisual<>* eye_mesh_ptr = nullptr;
-    if (p_oces_reader->eye.eye_mesh.empty() == false) {
-        auto emgv1 = std::make_unique<mplot::VerticesVisual<>> (*reinterpret_cast<mplot::meshgroup*>(&p_oces_reader->eye.eye_mesh));
+    if (peye->eye_mesh.empty() == false) {
+        auto emgv1 = std::make_unique<mplot::VerticesVisual<>> (*reinterpret_cast<mplot::meshgroup*>(&peye->eye_mesh));
         emgv1->set_parent (v.get_id());
         emgv1->finalize();
         emgv1->prescaleViewMatrix (scale_factor);
@@ -545,8 +505,8 @@ int main (int argc, char** argv)
         eye_mesh_ptr->setHide (v.view_options.test (viewopts::show_eye_mesh) == false);
     }
     mplot::VerticesVisual<>* mirr_eye_mesh_ptr = nullptr;
-    if (p_oces_reader->eye.mirror_eye_mesh.empty() == false) {
-        auto emgv2 = std::make_unique<mplot::VerticesVisual<>> (*reinterpret_cast<mplot::meshgroup*>(&p_oces_reader->eye.mirror_eye_mesh));
+    if (peye->mirror_eye_mesh.empty() == false) {
+        auto emgv2 = std::make_unique<mplot::VerticesVisual<>> (*reinterpret_cast<mplot::meshgroup*>(&peye->mirror_eye_mesh));
         emgv2->set_parent (v.get_id());
         emgv2->finalize();
         emgv2->prescaleViewMatrix (scale_factor);
@@ -554,9 +514,21 @@ int main (int argc, char** argv)
         mirr_eye_mesh_ptr->setHide (v.view_options.test (viewopts::show_eye_mesh) == false);
     }
 
-    sm::vvec<sm::vec<float>> omm_posns (p_oces_reader->eye.ommatidia.size());
+    mplot::VerticesVisual<>* head_mesh_ptr = nullptr;
+    if (peye->head_mesh.empty() == false) {
+        // When reading the head mesh from the gltf, it will always read a meshgroup in units 'meters'.
+        mplot::meshgroup head_in_length_units = *reinterpret_cast<mplot::meshgroup*>(&peye->head_mesh);
+        head_in_length_units.transform.scale (peye->m_to_length_units_factor());
+        auto hvv1 = std::make_unique<mplot::VerticesVisual<>> (head_in_length_units);
+        hvv1->set_parent (v.get_id());
+        hvv1->finalize();
+        hvv1->prescaleViewMatrix (scale_factor);
+        head_mesh_ptr = v.addVisualModel (hvv1);
+        head_mesh_ptr->setHide (v.view_options.test (viewopts::show_head) == false);
+    }
+    sm::vvec<sm::vec<float>> omm_posns (peye->ommatidia.size());
     for (std::uint32_t i = 0; i < omm_posns.size(); ++i) {
-        omm_posns[i] = p_oces_reader->eye.ommatidia[i].position;
+        omm_posns[i] = peye->ommatidia[i].position;
     }
     auto osv = std::make_unique<mplot::ScatterVisual<float>> (sm::vec<>{});
     osv->set_parent (v.get_id());
@@ -592,7 +564,7 @@ int main (int argc, char** argv)
               << ", mean: " << peye->diameter_mean() << std::endl;
 
     // Info output to stdout
-    oces::eye_side eside = p_oces_reader->eye.get_eye_side();
+    oces::eye_side eside = peye->get_eye_side();
     std::cout << "The main eye is a ";
     if (eside == oces::eye_side::right) {
         std::cout << "right";
@@ -623,15 +595,16 @@ int main (int argc, char** argv)
             }
             eye_mesh_ptr->setHide (v.view_options.test (viewopts::show_eye_mesh) == false);
             mirr_eye_mesh_ptr->setHide (v.view_options.test (viewopts::show_eye_mesh) == false);
+            head_mesh_ptr->setHide (v.view_options.test (viewopts::show_head) == false);
             tsph_p->setHide (v.view_options.test (viewopts::show_ommatidial_spheres) == false);
             // Everything else is part of eyevm.
             if (v.view_options.test (viewopts::show_eye_mesh) == false) {
                 v.eyevisual_alpha = 1.0f;
             } else {
-                // when we show the eye mesh, reduce the alpha of the eyevisual
-                v.eyevisual_alpha = 0.3f;
+                // when we show the eye mesh, reduce the alpha of the eyevisual (or hide completely)
+                v.eyevisual_alpha = 0.0f;
             }
-            ep = make_eye_model (v, peye, ommatidia.get(), &ommatidiaColours, ep, scale_factor);
+            ep = make_eye_model (v, peye, &peye->ommatidia, &ommatidiaColours, ep, scale_factor);
             last_view_options = v.view_options;
         }
         v.render();
