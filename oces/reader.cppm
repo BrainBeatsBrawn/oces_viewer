@@ -11,6 +11,8 @@ module;
 #include <filesystem>
 #include <cmath>
 #include <chrono>
+#include <iomanip>
+#include <ctime>
 #include <string_view>
 #include <format>
 
@@ -803,10 +805,19 @@ export namespace oces
                     } else if (tokens[0] == "creationDatetime") {
                         try {
                             std::string dtstr = tokens[1];
-                            std::chrono::sys_time<std::chrono::nanoseconds> tp;
                             std::istringstream in{dtstr};
-                            // Apple does not like parse:
+#ifdef __APPLE__
+                            // Apple does not like parse, so use std::get_time
+                            std::tm tm1 = {};
+                            in >> std::get_time (&tm1, "%Y-%m-%d %H:%M:%S");
+                            // Convert std::tm to std::time_t
+                             std::time_t tt = std::mktime (&tm1);
+                            // Convert time_t to chrono sys_time:
+                            const auto tp = std::chrono::system_clock::from_time_t (tt);
+#else
+                            std::chrono::sys_time<std::chrono::nanoseconds> tp;
                             in >> std::chrono::parse ("%F %T", tp);
+#endif
                             this->eye.creation_date_time_utc = std::chrono::time_point_cast<std::chrono::system_clock::duration> (tp);
                         } catch (const std::exception& _e) {}
                     }

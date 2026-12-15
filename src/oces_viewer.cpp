@@ -159,6 +159,7 @@ craysim::compoundray::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oce
         ptype = craysim::compoundray::EyeVisual<>::projection_type::cassini;
     }
 
+    // Control the location of the 2D projections (-d option)
     sm::mat<float, 4> twod_tr = sm::mat<float, 4>::identity();
     twod_tr.translate (v.twod_shift);
 
@@ -286,6 +287,9 @@ int main (int argc, char** argv)
     if (a_2dshift) {
         v.twod_shift.set_from (args::get (a_2dshift));
         std::cerr << "User-supplied 2D eye shift: " << v.twod_shift << std::endl;
+    } else {
+        // If no user input, convert our default (which is in m) to the user's own units
+        v.twod_shift *= p_oces_reader->eye.m_to_length_units_factor();
     }
 
     if (a_psr) {
@@ -406,7 +410,7 @@ int main (int argc, char** argv)
     cbv->length = 0.5f;
     cbv->tf.fontsize = 0.04f;
     cbv->scale.compute_scaling (0.0f, static_cast<float>(ommatidia->size() - 1));
-    cbv->addLabel ("Index 0-" + std::to_string (ommatidia->size() - 1),
+    cbv->addLabel ("Omm. index 0-" + std::to_string (ommatidia->size() - 1),
                    sm::vec<>{0, 0.15f, 0}, mplot::TextFeatures(0.05f));
     cbv->finalize();
     auto cbvp = v.addVisualModel (cbv);
@@ -420,6 +424,7 @@ int main (int argc, char** argv)
                                                                  p_oces_reader->eye.creation_date_str()),
                                                     sm::vec<float>{1.0f, 0.0f, 0.5f}, mplot::TextFeatures (0.04f));
     tv->set_parent (v.get_id());
+    tv->tf.line_spacing = 1.8f; // larger than the default 1.4f
     tv->twodimensional (true);
     tv->finalize();
     auto tvp = v.addVisualModel (tv);
@@ -561,13 +566,15 @@ int main (int argc, char** argv)
 
     // For a length scale, we show 0.5 mm?
     const float rep_dist = 0.0005 * peye->m_to_length_units_factor();
-    const std::string lstr = std::format("{:f} {}", rep_dist, peye->length_units_str());
-    auto lsv = std::make_unique<mplot::LengthscaleVisual<>> (sm::vec<float>{1.0f, -0.5f, 0.5f});
+    const std::string lstr = std::format("{} {}", rep_dist, peye->length_units_str());
+    auto lsv = std::make_unique<mplot::LengthscaleVisual<>> (sm::vec<float>{1.0f, 0.2f, 0.5f});
     lsv->set_parent (v.get_id());
     lsv->twodimensional (true);
+    lsv->width = 0.015f;
     lsv->scene_to_units_scale.compute_scaling (0.0f, scale_factor);
     lsv->represented_distance = rep_dist; // 0.5 mm in our units
     lsv->label = lstr;
+    lsv->text_features = mplot::TextFeatures(0.05f);
     lsv->finalize();
     v.addVisualModel (lsv);
 
