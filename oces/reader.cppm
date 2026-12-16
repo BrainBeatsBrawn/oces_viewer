@@ -105,17 +105,18 @@ export namespace oces
 
             if (accessor_idx == -1) { return; }
 
-            const tinygltf::Accessor& gltf_accessor      = model.accessors[accessor_idx];
+            const tinygltf::Accessor& gltf_accessor = model.accessors[accessor_idx];
             const tinygltf::BufferView& gltf_buffer_view = model.bufferViews[gltf_accessor.bufferView];
             const int32_t elmt_cmpt_byte_size = tinygltf::GetComponentSizeInBytes(gltf_accessor.componentType);
-            const int32_t cmpts_in_type  = tinygltf::GetNumComponentsInType(gltf_accessor.type);
+            const int32_t cmpts_in_type = tinygltf::GetNumComponentsInType(gltf_accessor.type);
 
             if (elmt_cmpt_byte_size == (static_cast<int32_t>(sizeof(T)) / cmpts_in_type)) {
                 output.resize (gltf_accessor.count);
                 // copy data from model.buffers[gltf_buffer_view.buffer].data (vector<unsigned char>) to vvec_of_vec.
                 if constexpr (debug_get_buffer) {
                     std::cerr << "Memcpy " << gltf_accessor.count * elmt_cmpt_byte_size * cmpts_in_type
-                              << " bytes from accessor index " << accessor_idx << ", buffer view byte offset is " << gltf_buffer_view.byteOffset << "\n";
+                              << " bytes from accessor index " << accessor_idx
+                              << ", buffer view byte offset is " << gltf_buffer_view.byteOffset << "\n";
                 }
                 std::memcpy (output.data(),
                              model.buffers[gltf_buffer_view.buffer].data.data() + gltf_buffer_view.byteOffset,
