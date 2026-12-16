@@ -121,18 +121,17 @@ export namespace oces
                              model.buffers[gltf_buffer_view.buffer].data.data() + gltf_buffer_view.byteOffset,
                              gltf_accessor.count * elmt_cmpt_byte_size * cmpts_in_type);
             } else if (elmt_cmpt_byte_size < (static_cast<int32_t>(sizeof(T)) / cmpts_in_type)) {
-                std::stringstream ee;
-                ee << "Failed to memcpy in get_buffer because elmt_cmpt_byte_size " << elmt_cmpt_byte_size
-                   << " < sizeof(T) = " << static_cast<int32_t>(sizeof(T))
-                   << "\n sizeof(T)/cmpts_in_type = " << (static_cast<int32_t>(sizeof(T)) / cmpts_in_type);
-                throw std::runtime_error (ee.str());
+                throw std::runtime_error (std::format ("Failed to memcpy in get_buffer because elmt_cmpt_byte_size = {} < sizeof(T) = {}\n"
+                                                       " sizeof(T)/cmpts_in_type = {}",
+                                                       elmt_cmpt_byte_size, static_cast<std::int32_t>(sizeof(T)),
+                                                       (static_cast<std::int32_t>(sizeof(T)) / cmpts_in_type)));
             } else {
-                std::stringstream ee;
-                ee << "Failed to memcpy in get_buffer!\n cmpts_in_type = " << cmpts_in_type
-                   << "\n elmt_cmpt_byte_size = " <<  elmt_cmpt_byte_size
-                   << "\n sizeof(T) = " << static_cast<int32_t>(sizeof(T))
-                   << "\n sizeof(T)/cmpts_in_type = " << (static_cast<int32_t>(sizeof(T)) / cmpts_in_type);
-                throw std::runtime_error (ee.str());
+                throw std::runtime_error (std::format ("Failed to memcpy in get_buffer!\n cmpts_in_type = {}"
+                                                       "\n elmt_cmpt_byte_size = {}\n sizeof(T) = {}\n sizeof(T)/cmpts_in_type = {}",
+                                                       cmpts_in_type,
+                                                       elmt_cmpt_byte_size,
+                                                       static_cast<int32_t>(sizeof(T)),
+                                                       (static_cast<int32_t>(sizeof(T)) / cmpts_in_type)));
             }
         }
 
