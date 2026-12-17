@@ -1,0 +1,17 @@
+Property,Type,Uncertainty
+position,measurement,0
+orientation,measurement,0
+diameter,measurement,0
+focal_offset,estimate,0
+acceptance_angle,derived,0
+most_responsive_wavelength,unknown,0
+
+Mirror_param,Value
+mirrorplane_0_origin,0 0 0
+mirrorplane_0_normal,1 0 0
+
+Metadatum,Value
+species,Cataglyphis Velox
+name,cvelox1_mm
+length_units,mm
+creationDatetime,2026-05-13 19:56:00.000000000
