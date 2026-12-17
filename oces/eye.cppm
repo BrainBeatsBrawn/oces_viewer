@@ -323,9 +323,11 @@ export namespace oces
         float d_max = 0.0f;
 
         // A second eye may be mirrored by a mirrorplane
-        std::vector<oces::plane> mirrorplanes;
+        oces::plane mirrorplane;
         // Store the matrix for the mirrors defined in mirrorplanes
-        std::vector<sm::mat<float, 4>> mirrors;
+        sm::mat<float, 4> mirror;
+        // Set true once mirrorplane and mirrors are set
+        bool have_mirror = false;
 
         // The first/main eye could have a plane whose normal is the average of the orientations and
         // origin is the mean location of the ommatidia. It also has an 'x' axis related to the 'z'
@@ -351,7 +353,7 @@ export namespace oces
 
             // Ignore any mirror-generated eye (just means counting less)
             std::uint32_t sz = this->ommatidia.size();
-            if (!this->mirrors.empty()) { sz /= 2u; }
+            if (this->have_mirror) { sz /= 2u; }
 
             for (size_t omm_i = 0; omm_i < sz; ++omm_i) {
                 if (this->ommatidia[omm_i].rhabdomes.size() > 0) {
@@ -464,7 +466,7 @@ export namespace oces
 
             // If no mirror, work out sum(x) for all orientations; if there's a mirror, then sum(x) over the first half.
             std::uint32_t sz = this->ommatidia.size();
-            if (!this->mirrors.empty()) { sz /= 2u; }
+            if (this->have_mirror) { sz /= 2u; }
 
             float x = 0.0f;
             for (std::uint32_t i = 0u; i < sz; ++i) { x += this->ommatidia[i].orientation[0]; }
@@ -482,7 +484,7 @@ export namespace oces
         std::uint32_t get_omm_per_eye() const
         {
             std::uint32_t omm_per_eye = this->ommatidia.size();
-            if (!this->mirrorplanes.empty()) {
+            if (this->have_mirror) {
                 // Two eyes are stored in this->orientation.
                 omm_per_eye /= 2u;
             }
@@ -718,11 +720,11 @@ export namespace oces
 
             // Now apply the transformation to get the eye mesh back to the right location (that is, not centred on the origin)
             this->eye_mesh.transform = this->eye_plane.eye_to_oces;
-            this->eye_mesh.single_colour = { 0.567f, 0.587f, 0.24f }; // a yellowish colour for the eye mesh
-            if (!this->mirrors.empty()) {
+            this->eye_mesh.single_colour = { 0.345f, 0.322f, 0.302f }; // a grey colour for the eye mesh
+            if (this->have_mirror) {
                 // Finally, copy into another mesh for the mirror eye
                 this->mirror_eye_mesh = this->eye_mesh;
-                this->mirror_eye_mesh.transform = this->mirrors[0] * this->eye_plane.eye_to_oces;
+                this->mirror_eye_mesh.transform = this->mirror * this->eye_plane.eye_to_oces;
             }
         }
 
@@ -896,9 +898,7 @@ export namespace oces
         // Make the mirror eye by reflecting the positions, orientations (etc), appending new values onto this->position, etc.
         void construct_mirror_eye()
         {
-            if (!this->mirrorplanes.empty()) {
-
-                this->mirrors.clear();
+            if (this->have_mirror) {
 
                 // Get size for one eye
                 std::size_t sz = this->ommatidia.size();
@@ -906,12 +906,11 @@ export namespace oces
                 // Make space
                 this->ommatidia.resize (2 * sz);
 
-                sm::mat<float, 4> mirror = sm::mat<float, 4>::reflection (this->mirrorplanes[0].origin, this->mirrorplanes[0].normal);
-                this->mirrors.push_back (mirror); // Saved for client code to use
+                this->mirror = sm::mat<float, 4>::reflection (this->mirrorplane.origin, this->mirrorplane.normal);
                 for (size_t i = 0; i < sz; ++i) {
                     // Mirror position and direction
-                    sm::vec<float> mpos = (mirror * this->ommatidia[i].position).less_one_dim();
-                    sm::vec<float> mdir = (mirror * this->ommatidia[i].orientation).less_one_dim();
+                    sm::vec<float> mpos = (this->mirror * this->ommatidia[i].position).less_one_dim();
+                    sm::vec<float> mdir = (this->mirror * this->ommatidia[i].orientation).less_one_dim();
                     this->ommatidia[sz + i].id = sz + i;
                     this->ommatidia[sz + i].position = mpos;
                     this->ommatidia[sz + i].orientation = mdir;

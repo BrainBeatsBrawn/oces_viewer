@@ -166,7 +166,7 @@ export namespace oces
                 this->eye.ommatidia[i].position = (tfm_position * p).less_one_dim();
             }
 
-            if (!this->eye.mirrorplanes.empty()) {
+            if (this->eye.have_mirror) {
                 // Make hg_mirr by reflecting hg correctly.
                 // hg_mirr is hg but mirrored across the y-z plane.
                 this->hg_mirr = this->hg; // Carries in the rotation transform and the rotated positions

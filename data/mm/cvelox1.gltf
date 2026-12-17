@@ -8,29 +8,7 @@
     "OCES" : {
       "generator" : { "program" : "oces::writer", "version" : "0.1" },
       "creationDatetime" : "2026-05-13T19:56:00Z",
-      "version" : "0.1",
-      "mirrorPlanes" : [
-        { "normal" : "X", "position" : [0,0,0] }
-      ],
-      "name" : "cvelox1_mm",
-      "species" : "Cataglyphis Velox",
-      "length_units" : "mm",
-      "eyes" : [
-      {
-        "ommatidialProperties" : {
-          "POSITION" : 0,
-          "ORIENTATION" : 1,
-          "FOCAL_OFFSET" : 2,
-          "DIAMETER" : 3
-        }
-      }
-      ],
-      "ommatidialProperties" : [
-        { "type" : "ACCESSOR", "value" : 0 },
-        { "type" : "ACCESSOR", "value" : 1 },
-        { "type" : "ACCESSOR", "value" : 2 },
-        { "type" : "ACCESSOR", "value" : 4 }
-      ]
+      "version" : "0.1"
     }
   },
   "scenes" : [ { "nodes" : [ 0 ] } ],
@@ -38,7 +16,15 @@
     {
       "name":"OCES coordinate frame",
       "children" : [ 1, 2, 3 ],
-      "matrix" : [0.00100000005,0,0,0,0,0.00100000005,0,0,0,0,0.00100000005,0,0,0,0,1]
+      "matrix" : [0.00100000005,0,0,0,0,0.00100000005,0,0,0,0,0.00100000005,0,0,0,0,1],
+      "extensions" : {
+        "OCES" : {
+          "frame" : true,
+          "name" : "cvelox1_mm",
+          "species" : "Cataglyphis Velox",
+          "length_units" : "mm"
+        }
+      }
     },
     {
       "name" : "head",
@@ -56,8 +42,19 @@
       "matrix" : [0.203382745,-0.113139212,0.972540438,0,0.48613143,0.873885691,-0,0,-0.849889219,0.472782493,0.232733801,0,-0.740443766,0.0327073522,0.0126413172,1],
       "extensions" : {
         "OCES" : {
-          "eye" : 0,
-          "mirrorPlanes" : [0]
+          "eye" : true,
+          "ommatidialProperties" : {
+            "POSITION" : 0,
+            "ORIENTATION" : 1,
+            "FOCAL_OFFSET" : 2,
+            "DIAMETER" : 3
+          },
+          "propertyData" : [
+            { "type" : "ACCESSOR", "value" : 0 },
+            { "type" : "ACCESSOR", "value" : 1 },
+            { "type" : "ACCESSOR", "value" : 2 },
+            { "type" : "ACCESSOR", "value" : 4 }
+          ]
         }
       }
     },
@@ -67,10 +64,11 @@
       "matrix" : [-0.203382745,-0.113139212,0.972540438,0,-0.48613143,0.873885691,0,0,0.849889219,0.472782493,0.232733801,0,0.740443766,0.0327073522,0.0126413172,1],
       "extensions" : {
         "OCES" : {
-          "mirrorEye" : 0
+          "mirrorEye" : true,
+          "mirrorPlane" : { "normal" : "X", "position" : [0,0,0] },
+          "of" : "right-eye"
         }
       }
-
     }
   ],
   "materials" : [ { "doubleSided" : true } ],

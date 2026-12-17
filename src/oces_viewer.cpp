@@ -161,8 +161,8 @@ oces::EyeVisual<>* make_eye_model (OcesVisual& v, oces::eye* oces_eye,
         std::cout << "Rotation about axis " << v.psrax << " by amount " << v.psr << " radians\n";
         sm::quaternion<float> psrotn (v.psrax, v.psr);
         eyevm->add_spherical_projection (ptype, twod_tr, v.pscentre, v.psrad, psrotn, 0, oces_eye->ommatidia.size() / 2);
-        if (oces_eye->mirrors.empty() == false) {
-            sm::vec<> _pscentre = (oces_eye->mirrors[0] * v.pscentre).less_one_dim();
+        if (oces_eye->have_mirror) {
+            sm::vec<> _pscentre = (oces_eye->mirror * v.pscentre).less_one_dim();
 
             sm::vec<> twod_shift_left = v.twod_shift;
             twod_shift_left[0] *= -1.0f;
@@ -405,7 +405,7 @@ int main (int argc, char** argv)
             pvm->normal = peye->eye_plane.p.normal;
             pvm->show_normal = false;
             pvm->colour = mplot::colour::grey70;
-            pvm->dim1 = 1.0;
+            pvm->dim1 = 1.0f;
             pvm->setAlpha (0.5f);
             pvm->finalize();
             v.addVisualModel (pvm);
