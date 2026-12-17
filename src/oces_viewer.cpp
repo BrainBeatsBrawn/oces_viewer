@@ -405,7 +405,7 @@ int main (int argc, char** argv)
             pvm->normal = peye->eye_plane.p.normal;
             pvm->show_normal = false;
             pvm->colour = mplot::colour::grey70;
-            pvm->dim1 = 1.0;
+            pvm->dim1 = 1.0f;
             pvm->setAlpha (0.5f);
             pvm->finalize();
             v.addVisualModel (pvm);

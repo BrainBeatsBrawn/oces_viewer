@@ -4,7 +4,6 @@ module;
 #include <iostream>
 #include <cstdint>
 #include <vector>
-#include <unordered_map>
 #include <stdexcept>
 #include <string>
 #include <sstream>
@@ -99,7 +98,7 @@ export namespace oces
          * in the TinyGLTF model.
          */
         template<typename T>
-        void get_buffer (const tinygltf::Model& model, const int32_t accessor_idx, std::vector<T>& output)
+        void get_buffer (const tinygltf::Model& model, const std::int32_t accessor_idx, std::vector<T>& output)
         {
             constexpr bool debug_get_buffer = false;
 
@@ -107,10 +106,10 @@ export namespace oces
 
             const tinygltf::Accessor& gltf_accessor = model.accessors[accessor_idx];
             const tinygltf::BufferView& gltf_buffer_view = model.bufferViews[gltf_accessor.bufferView];
-            const int32_t elmt_cmpt_byte_size = tinygltf::GetComponentSizeInBytes(gltf_accessor.componentType);
-            const int32_t cmpts_in_type = tinygltf::GetNumComponentsInType(gltf_accessor.type);
+            const std::int32_t elmt_cmpt_byte_size = tinygltf::GetComponentSizeInBytes(gltf_accessor.componentType);
+            const std::int32_t cmpts_in_type = tinygltf::GetNumComponentsInType(gltf_accessor.type);
 
-            if (elmt_cmpt_byte_size == (static_cast<int32_t>(sizeof(T)) / cmpts_in_type)) {
+            if (elmt_cmpt_byte_size == (static_cast<std::int32_t>(sizeof(T)) / cmpts_in_type)) {
                 output.resize (gltf_accessor.count);
                 // copy data from model.buffers[gltf_buffer_view.buffer].data (vector<unsigned char>) to vvec_of_vec.
                 if constexpr (debug_get_buffer) {
@@ -121,7 +120,7 @@ export namespace oces
                 std::memcpy (output.data(),
                              model.buffers[gltf_buffer_view.buffer].data.data() + gltf_buffer_view.byteOffset,
                              gltf_accessor.count * elmt_cmpt_byte_size * cmpts_in_type);
-            } else if (elmt_cmpt_byte_size < (static_cast<int32_t>(sizeof(T)) / cmpts_in_type)) {
+            } else if (elmt_cmpt_byte_size < (static_cast<std::int32_t>(sizeof(T)) / cmpts_in_type)) {
                 throw std::runtime_error (std::format ("Failed to memcpy in get_buffer because elmt_cmpt_byte_size = {} < sizeof(T) = {}\n"
                                                        " sizeof(T)/cmpts_in_type = {}",
                                                        elmt_cmpt_byte_size, static_cast<std::int32_t>(sizeof(T)),
@@ -131,22 +130,26 @@ export namespace oces
                                                        "\n elmt_cmpt_byte_size = {}\n sizeof(T) = {}\n sizeof(T)/cmpts_in_type = {}",
                                                        cmpts_in_type,
                                                        elmt_cmpt_byte_size,
-                                                       static_cast<int32_t>(sizeof(T)),
-                                                       (static_cast<int32_t>(sizeof(T)) / cmpts_in_type)));
+                                                       static_cast<std::int32_t>(sizeof(T)),
+                                                       (static_cast<std::int32_t>(sizeof(T)) / cmpts_in_type)));
             }
         }
 
         /**
-         * Process nodes to read a mesh from the node named @nodename into the meshgroup @mg.
+         * Process nodes to read a mesh from the node named @meshnodename into the meshgroup @mg.
+         *
+         * Set @meshnodehit true if we got a hit for @meshnodename.
          *
          * This reads vertex positions, normals and indices, but not colours for now.
+         *
+         * If there exist OCES extensions in the node, AND the oces::eye pointer @p_eye is not null,
+         * then it populates p_eye with the extension properties.
          */
-        void process_node (oces::meshgroup& mg, const std::string& nodename,
-                           const tinygltf::Model& model, const tinygltf::Node& gltf_node, const sm::mat<float, 4>& parent_matrix)
+        void process_node (oces::meshgroup& mg, const std::string& meshnodename, bool& meshnodehit,
+                           const tinygltf::Model& model, const tinygltf::Node& gltf_node,
+                           const sm::mat<float, 4>& parent_matrix, oces::eye* p_eye = nullptr)
         {
             constexpr bool debug_gltf = true;
-
-            std::cerr << "Process node " << gltf_node.name << std::endl;
 
             auto translation = sm::mat<float, 4>::identity();
             if (!gltf_node.translation.empty()) {
@@ -165,48 +168,239 @@ export namespace oces
             }
             auto matrix = sm::mat<float, 4>::identity();
             if (!gltf_node.matrix.empty()) {
-                for (uint32_t i = 0; i < 16; ++i) { matrix.arr[i] = static_cast<float>(gltf_node.matrix[i]); }
+                for (std::uint32_t i = 0; i < 16; ++i) { matrix.arr[i] = static_cast<float>(gltf_node.matrix[i]); }
             }
             const sm::mat<float, 4> node_xform = parent_matrix * matrix * translation * rotation * scale;
+
+            //
+            // Read any extensions that exist
+            //
+            if (p_eye != nullptr)  {
+
+                for (const auto& e : gltf_node.extensions) {
+
+                    // e.first is string, e.second is a tinygltf Value
+                    if (e.first != "OCES") { continue; } // We only have eyes for one extension
+                    auto ev = e.second;
+                    if (!ev.IsObject()) { continue; }
+
+                    if constexpr (debug_gltf) { std::cout << "OCES node '" << gltf_node.name << "'\n"; }
+
+                    if (ev.Has("eye") && ev.Get("eye").Get<bool>() == true) {
+
+                        sm::vvec<int> dataAccessors;
+                        // Load propertyData
+                        auto propertyData = ev.Get ("propertyData");
+                        dataAccessors.resize (propertyData.Size(), 0);
+                        for (size_t i = 0; i < propertyData.Size(); ++i) {
+                            auto pdprop = propertyData.Get(i);
+                            if (pdprop.IsObject()) {
+                                if (pdprop.Has("type")) {
+                                    auto pdt = pdprop.Get("type");
+                                    if (pdt.IsString() && pdt.Get<std::string>() == "ACCESSOR") {
+                                        if (pdprop.Has("value")) {
+                                            auto pdv = pdprop.Get("value");
+                                            if (pdv.IsInt()) {
+                                                // dataAccessors[i] is ACCESSOR with value pdv.Get<int>()
+                                                dataAccessors[i] = pdv.Get<int>();
+                                            }
+                                        }
+                                    } else if (pdt.IsString() && pdt.Get<std::string>() == "SINGLE") { // was COARSE
+                                        throw std::runtime_error ("SINGLE pdprop value not yet implemented");
+#if 0
+                                        // Shouldn't be too hard:
+                                        auto pdv = pdprop.Get("value");
+                                        if (pdv.IsFloat()) {
+                                            dataAccessors[i]_orsomething = pdv.Get<float>();
+                                        }
+#endif
+                                    }
+                                }
+                            }
+                        }
+
+                        // Eye properties related to ACCESSORS or a scalar value
+                        auto op = ev.Get("ommatidialProperties");
+                        if (!op.IsObject()) {
+                            if constexpr (debug_gltf) {
+                                std::cerr << "Badly formed OCES glTF (OCES.ommatidialProperties is not a JSON object)\n";
+                            }
+                            continue;
+                        }
+                        if (!(op.Has("POSITION") && op.Has("ORIENTATION") && op.Has("FOCAL_OFFSET") && op.Has("DIAMETER"))) {
+                            if constexpr (debug_gltf) {
+                                std::cerr << "Badly formed OCES glTF (OCES.propertyData is not a JSON object)\n";
+                            }
+                            continue;
+                        }
+                        const int position_accessor = op.Get("POSITION").Get<int>();
+                        const int orientation_accessor = op.Get("ORIENTATION").Get<int>();
+                        const int focal_offset_accessor = op.Get("FOCAL_OFFSET").Get<int>();
+                        const int diameter_accessor = op.Get("DIAMETER").Get<int>();
+
+                        // Can now read the buffers into our member attributes position, orientation, etc
+                        const int sz = static_cast<int>(dataAccessors.size()); // or propertyData.Size()
+                        sm::vvec<sm::vec<float, 3>> _position;
+                        sm::vvec<sm::vec<float, 3>> _orientation;
+                        sm::vvec<float> _focal_offset;
+                        sm::vvec<float> _diameter;
+                        if (position_accessor < sz) { oces::gltf::get_buffer (model, dataAccessors[position_accessor], _position); }
+                        if (orientation_accessor < sz) { oces::gltf::get_buffer (model, dataAccessors[orientation_accessor], _orientation); }
+                        if (focal_offset_accessor < sz) { oces::gltf::get_buffer (model, dataAccessors[focal_offset_accessor], _focal_offset); }
+                        if (diameter_accessor < sz) { oces::gltf::get_buffer (model, dataAccessors[diameter_accessor], _diameter); }
+                        // Copy them into this->eye (FIXME: What if there are two eyes?)
+                        if (_position.size() != _orientation.size()
+                            || _position.size() != _focal_offset.size()
+                            ||  _position.size() != _diameter.size()) {
+                            throw std::runtime_error ("Malformed OCES file: POSITION, ORIENTATION, FOCAL_OFFSET and DIAMETER fields must have the same size.");
+                        }
+                        p_eye->ommatidia.resize (_position.size());
+                        for (std::uint32_t i = 0; i < _position.size(); ++i) {
+                            p_eye->ommatidia[i].id = i;
+                            p_eye->ommatidia[i].position = _position[i];
+                            p_eye->ommatidia[i].orientation = _orientation[i];
+                            p_eye->ommatidia[i].focal_offset = _focal_offset[i];
+                            p_eye->ommatidia[i].diameter = _diameter[i];
+                            // Compound-ray eye files use acceptance angle, rather than optical lens diameter
+                            p_eye->ommatidia[i].acceptance_angle = 2.0f * std::atan2 (_diameter[i] / 2.0f, std::abs (_focal_offset[i]));
+                        }
+                        if constexpr (debug_gltf) { std::cout << "-- Populated ommatidia\n"; }
+                    } // if eye node
+
+                    //
+                    // If we're a OCES coordinate frame node
+                    //
+                    if (ev.Has ("frame") && ev.Get("frame").Get<bool>() == true) {
+                        // Read name, species and other metadata data from "OCES"
+                        if (ev.Has("name")) {
+                            if (ev.Get("name").IsString()) {
+                                p_eye->name = ev.Get("name").Get<std::string>();
+                            } // else leave eye.name as its default value (unset)
+                        }
+                        if (ev.Has("species")) {
+                            if (ev.Get("species").IsString()) {
+                                p_eye->species = ev.Get("species").Get<std::string>();
+                            }
+                        }
+                        if (ev.Has("length_units")) {
+                            if (ev.Get("length_units").IsString()) {
+                                p_eye->set_length_units (ev.Get("length_units").Get<std::string>());
+                            }
+                        }
+                        if constexpr (debug_gltf) {
+                            std::cout << "-- Frame node gives sample name: " << p_eye->name << ", species: " << p_eye->species
+                                      << ", length units: " << p_eye->length_units_str() << std::endl;
+                        }
+                    } // if frame node
+
+                    //
+                    // If we're a mirror eye node
+                    //
+                    if (ev.Has ("mirrorEye") && ev.Get("mirrorEye").Get<bool>() == true) {
+                        // Read mirror plane information from "OCES"
+                        if (ev.Has("mirrorPlane")) {
+                            auto mpv = ev.Get("mirrorPlane");
+                            oces::plane mp;
+                            std::string mp_normal_str = mpv.Get("normal").Get<std::string>();
+                            if (mp_normal_str == "X"
+                                || mp_normal_str == "FRONTAL"
+                                || mp_normal_str == "LEFT"
+                                || mp_normal_str == "RIGHT") {
+                                mp.normal = sm::vec<float>::ux();
+                            } else if (mp_normal_str == "Y"
+                                       || mp_normal_str == "TRANSVERSE"
+                                       || mp_normal_str == "DORSOVENTRAL"
+                                       || mp_normal_str == "UP"
+                                       || mp_normal_str == "DOWN") {
+                                mp.normal = sm::vec<float>::uy();
+                            } else if (mp_normal_str == "Z"
+                                       || mp_normal_str == "SAGITTAL"
+                                       || mp_normal_str == "ANTERIOR"
+                                       || mp_normal_str == "POSTERIOR"
+                                       || mp_normal_str == "ANTEPOSTERIOR"
+                                       || mp_normal_str == "FORWARD"
+                                       || mp_normal_str == "BACKWARD"
+                                       || mp_normal_str == "FRONT"
+                                       || mp_normal_str == "BACK") {
+                                mp.normal = sm::vec<float>::uz();
+                            } else {
+                                // could also be an array of 3 numbers to specify a normal vector
+                                if (mpv.Get("normal").IsArray()) {
+                                    auto nrm = mpv.Get("normal");
+                                    if (nrm.Size() == 3) {
+                                        for (size_t j = 0; j < 3; ++j) {
+                                            double element = nrm.Get(j).Get<double>();
+                                            mp.normal[j] = static_cast<float>(element);
+                                        }
+                                    } else {
+                                        throw std::runtime_error ("mirror plane normal specified with wrong number of dimensions");
+                                    }
+                                }
+                            }
+
+                            // may also need code to get the mirrorplane position
+                            if (mpv.Get("position").IsArray()) {
+                                auto posn = mpv.Get("position");
+                                if (posn.Size() == 3) {
+                                    for (size_t j = 0; j < 3; ++j) {
+                                        double element = posn.Get(j).Get<double>();
+                                        mp.origin[j] = static_cast<float>(element);
+                                    }
+                                } else {
+                                    throw std::runtime_error ("mirror plane position specified with wrong number of dimensions");
+                                }
+                            }
+
+                            p_eye->mirrorplanes.push_back (mp);
+                            if constexpr (debug_gltf) {
+                                std::cout << "-- mirror plane: " << mp.normal << "/" << mp.origin << " (normal/origin)" << std::endl;
+                            }
+
+                        }
+
+                    } // if mirror eye node
+
+                } // loop over extensions
+
+            } // if p_eye is not nullptr
 
             if (gltf_node.mesh != -1) {
                 const auto& gltf_mesh = model.meshes[gltf_node.mesh];
                 if constexpr (debug_gltf == true) {
-                    std::cerr << "Processing glTF mesh: '" << gltf_mesh.name << "'\n";
-                    std::cerr << "\tNum mesh primitive groups: " << gltf_mesh.primitives.size() << std::endl;
+                    std::cerr << "-- mesh: '" << gltf_mesh.name << "'\n";
                 }
-                std::cerr << "Comparing node.name (" << gltf_node.name << ") and nodename (" << nodename << ")\n";
-                if (gltf_node.name == nodename) {
-                    std::cerr << "Have target node '"<< nodename << "'; read mesh(es)\n";
+                if (gltf_node.name == meshnodename) {
+                    std::cerr << "-- have target node '"<< meshnodename << "' so read the mesh(es)\n";
+                    meshnodehit = true;
                     for (auto& gltf_primitive : gltf_mesh.primitives) {
                         if (gltf_primitive.mode != TINYGLTF_MODE_TRIANGLES) { throw std::runtime_error ("Non-triangle primitive"); }
-                        std::cerr << "Have head mesh; reading it. meshgroup name is " << gltf_mesh.name << "\n";
                         mg.name = gltf_mesh.name;
+                        std::cerr << "-- mesh name: " << mg.name << std::endl;
                         // Indices
                         {
                             const tinygltf::Accessor& _accessor = model.accessors[gltf_primitive.indices];
-                            const int32_t elmt_cmpt_byte_size = tinygltf::GetComponentSizeInBytes (_accessor.componentType);
-                            const int32_t cmpts_in_type  = tinygltf::GetNumComponentsInType (_accessor.type);
+                            const std::int32_t elmt_cmpt_byte_size = tinygltf::GetComponentSizeInBytes (_accessor.componentType);
+                            const std::int32_t cmpts_in_type  = tinygltf::GetNumComponentsInType (_accessor.type);
                             if (cmpts_in_type != 1) { throw std::runtime_error ("Expect 1 component in type for indices"); }
                             if (elmt_cmpt_byte_size == 4) {
-                                oces::gltf::get_buffer<uint32_t> (model, gltf_primitive.indices, mg.indices);
+                                oces::gltf::get_buffer<std::uint32_t> (model, gltf_primitive.indices, mg.indices);
                             } else if (elmt_cmpt_byte_size == 2) {
-                                std::vector<uint16_t> hmi16;
-                                oces::gltf::get_buffer<uint16_t> (model, gltf_primitive.indices, hmi16);
+                                std::vector<std::uint16_t> hmi16;
+                                oces::gltf::get_buffer<std::uint16_t> (model, gltf_primitive.indices, hmi16);
                                 // copy to meshgroup indices
                                 mg.indices.resize (hmi16.size());
-                                for (uint32_t i = 0; i < hmi16.size(); ++i) { mg.indices[i] = hmi16[i]; }
+                                for (std::uint32_t i = 0; i < hmi16.size(); ++i) { mg.indices[i] = hmi16[i]; }
                             } else {
                                 throw std::runtime_error ("Deal with 1 byte or 8 byte index size");
                             }
                         }
                         mg.transform = node_xform;
-                        if constexpr (debug_gltf == true) { std::cerr << "\t\tNum triangles is indices size/3: " << mg.indices.size() / 3 << std::endl; }
+                        if constexpr (debug_gltf == true) { std::cerr << "-- Num triangles is indices size/3: " << mg.indices.size() / 3 << std::endl; }
                         // Positions
                         assert (gltf_primitive.attributes.find( "POSITION" ) !=  gltf_primitive.attributes.end());
-                        const int32_t pos_accessor_idx = gltf_primitive.attributes.at ("POSITION");
+                        const std::int32_t pos_accessor_idx = gltf_primitive.attributes.at ("POSITION");
                         oces::gltf::get_buffer<sm::vec<float>> (model, pos_accessor_idx, mg.positions);
-                        if constexpr (debug_gltf == true) { std::cerr << "\t\tNum vertices(positions count): " << mg.positions.size() << std::endl; }
+                        if constexpr (debug_gltf == true) { std::cerr << "-- Num vertices(positions count): " << mg.positions.size() << std::endl; }
 
                         const auto& pos_gltf_accessor = model.accessors[pos_accessor_idx];
                         sm::vec<double> minvals = { pos_gltf_accessor.minValues[0], pos_gltf_accessor.minValues[1], pos_gltf_accessor.minValues[2] };
@@ -217,24 +411,25 @@ export namespace oces
                         // Normals
                         auto normal_accessor_iter = gltf_primitive.attributes.find ("NORMAL");
                         if (normal_accessor_iter != gltf_primitive.attributes.end()) {
-                            if constexpr (debug_gltf == true) { std::cerr << "\t\tHas vertex normals: true\n"; }
-                            const int32_t normal_accessor_idx = gltf_primitive.attributes.at ("NORMAL");
+                            if constexpr (debug_gltf == true) { std::cerr << "-- Has vertex normals: true\n"; }
+                            const std::int32_t normal_accessor_idx = gltf_primitive.attributes.at ("NORMAL");
                             oces::gltf::get_buffer<sm::vec<float>> (model, normal_accessor_idx, mg.normals);
                         }
                         // omit to read texture coordinates
                         // omit handling of vertex colours
                     }
                 }
+            }
 
-            } else if (!gltf_node.children.empty()) {
-                for (int32_t child : gltf_node.children) {
-                    oces::gltf::process_node (mg, nodename, model, model.nodes[child], node_xform);
+            if (!gltf_node.children.empty()) {
+                for (std::int32_t child : gltf_node.children) {
+                    oces::gltf::process_node (mg, meshnodename, meshnodehit, model, model.nodes[child], node_xform, p_eye);
                 }
             }
         }
 
-        // Read a mesh from the node named @nodename in gltf file @filename, returning a oces::meshgroup
-        oces::meshgroup read_mesh (const std::string& filename, const std::string& nodename)
+        // Read a mesh from the node named @meshnodename in gltf file @filename, returning a oces::meshgroup
+        oces::meshgroup read_mesh (const std::string& filename, const std::string& meshnodename)
         {
             oces::meshgroup mg;
 
@@ -250,18 +445,21 @@ export namespace oces
                 return mg;
             }
 
-            // Process nodes (to get the head mesh)
+            // Process nodes (to get the requested mesh)
             auto root_transform = sm::mat<float, 4>::identity();
             std::vector<int32_t> root_nodes (model.nodes.size(), 1);
             for (auto& gltf_node : model.nodes) {
                 for (int32_t child : gltf_node.children) { root_nodes[child] = 0; }
             }
 
+            bool hit = false;
             for (size_t i = 0; i < root_nodes.size(); ++i) {
                 if (!root_nodes[i]) { continue; }
                 auto& gltf_node = model.nodes[i];
-                gltf::process_node (mg, nodename, model, gltf_node, root_transform);
+                gltf::process_node (mg, meshnodename, hit, model, gltf_node, root_transform);
+                if (hit) { break; }
             }
+
             return mg;
         }
     }
@@ -382,9 +580,6 @@ export namespace oces
                 std::cerr << "Warning: Did not find \"OCES\" in \"extensions\" section of glTF. Carrying on anyway...\n";
             }
 
-            std::vector<std::unordered_map<std::string, int>> eyes_OmmatidialProperties;
-            sm::vvec<int> ommatidialAccessors;
-
             // model.extensions is a map<string, Value>
             for (const auto& e : model.extensions) {
 
@@ -393,100 +588,6 @@ export namespace oces
                 auto ev = e.second;
 
                 if (!ev.IsObject()) { continue; }
-                if (!ev.Has ("ommatidialProperties")) { continue; }
-                if (!ev.Has ("eyes")) { continue; }
-
-                auto ommatidialProperties = ev.Get ("ommatidialProperties");
-                if (!ommatidialProperties.IsArray() && quiet == false) {
-                    std::cerr << "This ommatidialProperties is not an array; try next extension\n";
-                    continue;
-                }
-
-                // Load ommatidialProperties
-                ommatidialAccessors.resize (ommatidialProperties.Size(), 0);
-                for (size_t i = 0; i < ommatidialProperties.Size(); ++i) {
-                    auto ommprop = ommatidialProperties.Get(i);
-
-                    if (ommprop.IsObject()) {
-                        if (ommprop.Has("type")) {
-                            auto ot = ommprop.Get("type");
-                            if (ot.IsString() && ot.Get<std::string>() == "ACCESSOR") {
-                                if (ommprop.Has("value")) {
-                                    auto ov = ommprop.Get("value");
-                                    if (ov.IsInt()) {
-                                        // ommatidialProperty[i] is ACCESSOR with value ov.Get<int>()
-                                        ommatidialAccessors[i] = ov.Get<int>();
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Read "eyes" from "OCES"
-                auto eyes = ev.Get ("eyes");
-                if (eyes.IsArray()) {
-
-                    eyes_OmmatidialProperties.resize (eyes.Size());
-
-                    for (size_t i = 0; i < eyes.Size(); ++i) {
-                        // Process eye
-                        auto op = eyes.Get(i).Get("ommatidialProperties");
-
-                        if (!op.IsObject()) {
-                            if (quiet == false) {
-                                std::cerr << "Badly formed OCES glTF (OCES.ommatidialProperties is not a JSON object)\n";
-                            }
-                            continue;
-                        }
-                        if (!(op.Has("POSITION") && op.Has("ORIENTATION") && op.Has("FOCAL_OFFSET") && op.Has("DIAMETER"))) {
-                            if (quiet == false) {
-                                std::cerr << "Badly formed OCES glTF (OCES.ommatidialProperties is not a JSON object)\n";
-                            }
-                            continue;
-                        }
-
-                        if (quiet == false) {
-                            std::cerr << "Processing eye " << eyes.Get(i).Get("name").Get<std::string>()
-                                      << " of type " << eyes.Get(i).Get("type").Get<std::string>() << std::endl;
-                        }
-
-                        // Good to go
-                        eyes_OmmatidialProperties[i]["POSITION"] = op.Get("POSITION").Get<int>();
-                        eyes_OmmatidialProperties[i]["ORIENTATION"] = op.Get("ORIENTATION").Get<int>();
-                        eyes_OmmatidialProperties[i]["FOCAL_OFFSET"] = op.Get("FOCAL_OFFSET").Get<int>();
-                        eyes_OmmatidialProperties[i]["DIAMETER"] = op.Get("DIAMETER").Get<int>();
-                    }
-                }
-
-                // Can now read the buffers into our member attributes position, orientation, etc
-                for (auto _eye : eyes_OmmatidialProperties) {
-                    int sz = static_cast<int>(ommatidialAccessors.size());
-                    sm::vvec<sm::vec<float, 3>> _position;
-                    sm::vvec<sm::vec<float, 3>> _orientation;
-                    sm::vvec<float> _focal_offset;
-                    sm::vvec<float> _diameter;
-                    if (_eye["POSITION"] < sz) { oces::gltf::get_buffer (model, ommatidialAccessors[_eye["POSITION"]], _position); }
-                    if (_eye["ORIENTATION"] < sz) { oces::gltf::get_buffer (model, ommatidialAccessors[_eye["ORIENTATION"]], _orientation); }
-                    if (_eye["FOCAL_OFFSET"] < sz) { oces::gltf::get_buffer (model, ommatidialAccessors[_eye["FOCAL_OFFSET"]], _focal_offset); }
-                    if (_eye["DIAMETER"] < sz) { oces::gltf::get_buffer (model, ommatidialAccessors[_eye["DIAMETER"]], _diameter); }
-                    // Copy them into this->eye (FIXME: What if there are two eyes?)
-                    if (_position.size() != _orientation.size()
-                        || _position.size() != _focal_offset.size()
-                        ||  _position.size() != _diameter.size()) {
-                        throw std::runtime_error ("Malformed OCES file: POSITION, ORIENTATION, FOCAL_OFFSET and DIAMETER fields must have the same size.");
-                    }
-                    this->eye.ommatidia.resize (_position.size());
-                    for (std::uint32_t i = 0; i < _position.size(); ++i) {
-                        this->eye.ommatidia[i].id = i;
-                        this->eye.ommatidia[i].position = _position[i];
-                        this->eye.ommatidia[i].orientation = _orientation[i];
-                        this->eye.ommatidia[i].focal_offset = _focal_offset[i];
-                        this->eye.ommatidia[i].diameter = _diameter[i];
-                        // Compound-ray eye files use acceptance angle, rather than optical lens diameter
-                        this->eye.ommatidia[i].acceptance_angle = 2.0f * std::atan2 (_diameter[i] / 2.0f, std::abs (_focal_offset[i]));
-                    }
-                }
 
                 // Read the creation date from "OCES"
                 if (ev.Has("creationDatetime")) {
@@ -495,130 +596,48 @@ export namespace oces
                         this->eye.creation_date_time_utc = oces::read_rfc3339 (dtstr);
                     } catch (const std::exception& _e) {}
                 }
-
-                // Read name, species and other metadata data from "OCES"
-                if (ev.Has("name")) {
-                    if (ev.Get("name").IsString()) {
-                        this->eye.name = ev.Get("name").Get<std::string>();
-                    } // else leave eye.name as its default value (unset)
-                }
-                if (ev.Has("species")) {
-                    if (ev.Get("species").IsString()) {
-                        this->eye.species = ev.Get("species").Get<std::string>();
-                    }
-                }
-                if (ev.Has("length_units")) {
-                    if (ev.Get("length_units").IsString()) {
-                        this->eye.set_length_units (ev.Get("length_units").Get<std::string>());
-                    }
-                }
-
-                // Read mirror plane information from "OCES"
-                if (ev.Has("mirrorPlanes")) {
-                    auto mplanes = ev.Get("mirrorPlanes");
-                    if (mplanes.IsArray()) {
-                        for (size_t i = 0; i < mplanes.Size(); ++i) {
-                            oces::plane mp;
-                            std::string mp_normal_str = mplanes.Get(i).Get("normal").Get<std::string>();
-                            if (mp_normal_str == "X"
-                                || mp_normal_str == "FRONTAL"
-                                || mp_normal_str == "LEFT"
-                                || mp_normal_str == "RIGHT") {
-                                mp.normal = sm::vec<float>::ux();
-                            } else if (mp_normal_str == "Y"
-                                       || mp_normal_str == "TRANSVERSE"
-                                       || mp_normal_str == "DORSOVENTRAL"
-                                       || mp_normal_str == "UP"
-                                       || mp_normal_str == "DOWN") {
-                                mp.normal = sm::vec<float>::uy();
-                            } else if (mp_normal_str == "Z"
-                                       || mp_normal_str == "SAGITTAL"
-                                       || mp_normal_str == "ANTERIOR"
-                                       || mp_normal_str == "POSTERIOR"
-                                       || mp_normal_str == "ANTEPOSTERIOR"
-                                       || mp_normal_str == "FORWARD"
-                                       || mp_normal_str == "BACKWARD"
-                                       || mp_normal_str == "FRONT"
-                                       || mp_normal_str == "BACK") {
-                                mp.normal = sm::vec<float>::uz();
-                            } else {
-                                // could also be an array of 3 numbers to specify a normal vector
-                                if (mplanes.Get(i).Get("normal").IsArray()) {
-                                    auto nrm = mplanes.Get(i).Get("normal");
-                                    if (nrm.Size() == 3) {
-                                        for (size_t j = 0; j < 3; ++j) {
-                                            double element = nrm.Get(j).Get<double>();
-                                            mp.normal[j] = static_cast<float>(element);
-                                        }
-                                    } else {
-                                        throw std::runtime_error ("mirror plane normal specified with wrong number of dimensions");
-                                    }
-                                }
-                            }
-
-                            // may also need code to get the mirrorplane position
-                            if (mplanes.Get(i).Get("position").IsArray()) {
-                                auto posn = mplanes.Get(i).Get("position");
-                                if (posn.Size() == 3) {
-                                    for (size_t j = 0; j < 3; ++j) {
-                                        double element = posn.Get(j).Get<double>();
-                                        mp.origin[j] = static_cast<float>(element);
-                                    }
-                                } else {
-                                    throw std::runtime_error ("mirror plane position specified with wrong number of dimensions");
-                                }
-                            }
-
-                            this->eye.mirrorplanes.push_back (mp);
-                        }
-                    }
-                }
-
-                // Compute statistics on the eye
-                if (quiet == false) {
-                    std::cerr << "Number of ommatidia: " << this->eye.ommatidia.size() << '\n'
-                              << "Optical diameter mean/std: "
-                              << this->eye.diameter_mean() << " (" << this->eye.diameter_std()
-                              << ")\nAcceptance angle mean/std degrees: "
-                              << this->eye.acceptance_angle_mean() * sm::mathconst<float>::rad2deg
-                              << " (" << this->eye.acceptance_angle_std() * sm::mathconst<float>::rad2deg << ")\n";
-                }
-
-                // FOV
-                // Find mean direction
-                sm::vec<float> mean_dir = {};
-                for (auto ori : this->eye.ommatidia) {
-                    sm::vec<float> orient = ori.orientation;
-                    orient.renormalize();
-                    mean_dir += orient;
-                }
-                mean_dir /= this->eye.ommatidia.size();
-                sm::vvec<float> ang_from_mean;
-                for (auto ori : this->eye.ommatidia) {
-                    auto a = ori.orientation.angle (mean_dir);
-                    ang_from_mean.push_back (a);
-                }
-                if (quiet == false) {
-                    std::cerr << "ang_from_mean max " << ang_from_mean.max() * sm::mathconst<float>::rad2deg << std::endl;
-                }
-
-                // Act on mirror planes and add to position arrays
-                if (!this->eye.mirrorplanes.empty() && !this->ignore_mirrors) {
-                    this->eye.construct_mirror_eye();
-                }
             }
 
-            // Process nodes (to get the head mesh)
+            // Process nodes (to read the OCES properties and to get the head mesh)
             auto root_transform = sm::mat<float, 4>::identity();
+            bool hit = false;
             std::vector<int32_t> root_nodes (model.nodes.size(), 1);
             for (auto& gltf_node : model.nodes) {
                 for (int32_t child : gltf_node.children) { root_nodes[child] = 0; }
             }
 
+            oces::meshgroup mg;
             for (size_t i = 0; i < root_nodes.size(); ++i) {
                 if (!root_nodes[i]) { continue; }
                 auto& gltf_node = model.nodes[i];
-                oces::gltf::process_node (this->eye.head_mesh, "head", model, gltf_node, root_transform);
+                oces::gltf::process_node (mg, "head", hit, model, gltf_node, root_transform, &this->eye);
+                if (hit) {
+                    this->eye.head_mesh = mg;
+                    hit = false;
+                }
+            }
+
+            // FOV
+            // Find mean direction
+            sm::vec<float> mean_dir = {};
+            for (auto ori : this->eye.ommatidia) {
+                sm::vec<float> orient = ori.orientation;
+                orient.renormalize();
+                mean_dir += orient;
+            }
+            mean_dir /= this->eye.ommatidia.size();
+            sm::vvec<float> ang_from_mean;
+            for (auto ori : this->eye.ommatidia) {
+                auto a = ori.orientation.angle (mean_dir);
+                ang_from_mean.push_back (a);
+            }
+            if (quiet == false) {
+                std::cerr << "ang_from_mean max " << ang_from_mean.max() * sm::mathconst<float>::rad2deg << std::endl;
+            }
+
+            // Act on mirror planes and add to position arrays
+            if (!this->eye.mirrorplanes.empty() && !this->ignore_mirrors) {
+                this->eye.construct_mirror_eye();
             }
 
             if (quiet == false) { std::cout << "------\nSuccessfully parsed the glTF\n\n"; }
