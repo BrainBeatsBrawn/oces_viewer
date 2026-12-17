@@ -79,14 +79,11 @@ namespace oces
                          << "," << e.meas_uncertainty.most_responsive_wavelength << '\n';
 
                 // Also mirror info
-                if (!e.mirrorplanes.empty()) {
+                if (e.have_mirror) {
                     fout_eye << "\nMirror_param,Value\n";
                     std::uint32_t mi = 0u;
-                    for (auto mp : e.mirrorplanes) {
-                        fout_eye << "mirrorplane_" << mi << "_origin," << mp.origin.str_comma_separated(' ') << "\n"
-                                 << "mirrorplane_" << mi << "_normal," << mp.normal.str_comma_separated(' ') << "\n";
-                        mi += 1;
-                    }
+                    fout_eye << "mirrorplane_" << mi << "_origin," << e.mirrorplane.origin.str_comma_separated(' ') << "\n"
+                             << "mirrorplane_" << mi << "_normal," << e.mirrorplane.normal.str_comma_separated(' ') << "\n";
                 }
 
                 // Metadata
@@ -130,7 +127,7 @@ namespace oces
 
             // We write out the non-mirrored eye, along with the mirror plane information
             std::uint32_t sz = e.ommatidia.size();
-            if (!e.mirrors.empty()) { sz /= 2u; }
+            if (e.have_mirror) { sz /= 2u; }
 
             if (fout_omm.is_open() && (!have_rhab || fout_rhab.is_open())) {
                 fout_omm << "header_line,ommatidium_index,position_x,position_y,position_z,"
@@ -214,7 +211,15 @@ namespace oces
         // The top level transform matrix scales the units used in the OCES eye length_units back to meters
         auto tfm_to_meters = sm::mat<float, 4>::identity();
         tfm_to_meters.scale (e.length_units_to_m_factor());
-        fout << "      \"matrix\" : " << tfm_to_meters.arr.str_mat() << "\n"
+        fout << "      \"matrix\" : " << tfm_to_meters.arr.str_mat() << ",\n"
+             << "      \"extensions\" : {\n"
+             << "        \"OCES\" : {\n"
+             << "          \"frame\" : true,\n"
+             << "          \"name\" : \"" << e.name << "\",\n"
+             << "          \"species\" : \"" << e.species << "\",\n"
+             << "          \"length_units\" : \"" << e.length_units_str() << "\"\n"
+             << "        }\n"
+             << "      }\n"
              << "    },\n";
 
         // The head mesh node
@@ -248,8 +253,20 @@ namespace oces
         }
         fout << "      \"extensions\" : {\n"
              << "        \"OCES\" : {\n"
-             << "          \"eye\" : 0,\n"
-             << "          \"mirrorPlanes\" : [0]\n" // This refers to the zeroth mirror plane in the extensions section.
+             << "          \"eye\" : true,\n"
+             << "          \"ommatidialProperties\" : {\n" // Columns of the ommatidia table
+             << "            \"POSITION\" : 0,\n"
+             << "            \"ORIENTATION\" : 1,\n"
+             << "            \"FOCAL_OFFSET\" : 2,\n"
+             << "            \"DIAMETER\" : 3\n"
+             << "          },\n"
+        // We'd have photoreceptorProperties (or rhabdomeProperties) here.
+             << "          \"propertyData\" : [\n"
+             << "            { \"type\" : \"ACCESSOR\", \"value\" : 0 },\n"
+             << "            { \"type\" : \"ACCESSOR\", \"value\" : 1 },\n"
+             << "            { \"type\" : \"ACCESSOR\", \"value\" : 2 },\n"
+             << "            { \"type\" : \"ACCESSOR\", \"value\" : 4 }\n"
+             << "          ]\n"
              << "        }\n"
              << "      }\n"
              << "    }";
@@ -262,14 +279,29 @@ namespace oces
             } else {
                 fout << "      \"name\":\"mirror-eye (right)\",\n";
             }
+
+            const oces::plane& mp = e.mirrorplane;
+            std::string nstr = {};
+            if (mp.normal == sm::vec<float, 3>::ux()) {
+                nstr = "\"X\"";
+            } else if (mp.normal == sm::vec<float, 3>::uy()) {
+                nstr = "\"Y\"";
+            } else if (mp.normal == sm::vec<float, 3>::uz()) {
+                nstr = "\"Z\"";
+            } else {
+                nstr = mp.normal.str_mat(); // yields [ x, y, z ] which is glTF compatible
+            }
+
             fout << "      \"mesh\":" << mi++ << ",\n"
                  << "      \"matrix\" : " << e.mirror_eye_mesh.transform.arr.str_mat() << ",\n"
                  << "      \"extensions\" : {\n"
                  << "        \"OCES\" : {\n"
-                 << "          \"mirrorEye\" : 0\n"
+                 << "          \"mirrorEye\" : true,\n"
+                 << "          \"mirrorPlane\" : { \"normal\" : " << nstr << ", \"position\" : " << mp.origin.str_mat() << " },\n"
+                 << "          \"of\" : \"right-eye\"\n"
                  << "        }\n"
                  << "      }\n"
-                 << "\n    }";
+                 << "    }";
         }
         fout << "\n  ],\n";
     }
@@ -379,49 +411,7 @@ namespace oces
         } else {
             fout << std::format ("      \"creationDatetime\" : \"{:%FT%TZ}\",\n", std::chrono::floor<std::chrono::seconds>(e.creation_date_time_utc));
         }
-        fout << "      \"version\" : \"" << oces::version_string() << "\",\n"
-             << "      \"mirrorPlanes\" : [\n";
-        // for each e.mirrorPlanes...
-        bool first_mirror = true;
-        for (const oces::plane& mp : e.mirrorplanes) {
-            std::string nstr = {};
-            if (mp.normal == sm::vec<float, 3>::ux()) {
-                nstr = "\"X\"";
-            } else if (mp.normal == sm::vec<float, 3>::uy()) {
-                nstr = "\"Y\"";
-            } else if (mp.normal == sm::vec<float, 3>::uz()) {
-                nstr = "\"Z\"";
-            } else {
-                nstr = mp.normal.str_mat(); // yields [ x, y, z ] which is glTF compatible
-            }
-            if (!first_mirror) {
-                fout << ",\n";
-            } else {
-                first_mirror = false;
-            }
-            fout << "        { \"normal\" : " << nstr << ", \"position\" : " << mp.origin.str_mat() << " }";
-        }
-        fout << "\n      ],\n"
-             << "      \"name\" : \"" << e.name << "\",\n"
-             << "      \"species\" : \"" << e.species << "\",\n"
-             << "      \"length_units\" : \"" << e.length_units_str() << "\",\n"
-             << "      \"eyes\" : [\n"
-             << "      {\n"
-             << "        \"ommatidialProperties\" : {\n" // Columns of the ommatidia table
-             << "          \"POSITION\" : 0,\n"
-             << "          \"ORIENTATION\" : 1,\n"
-             << "          \"FOCAL_OFFSET\" : 2,\n"
-             << "          \"DIAMETER\" : 3\n"
-             << "        }\n"
-        // We'd have photoreceptorProperties (or rhabdomeProperties) here.
-             << "      }\n"
-             << "      ],\n"
-             << "      \"ommatidialProperties\" : [\n"
-             << "        { \"type\" : \"ACCESSOR\", \"value\" : 0 },\n"
-             << "        { \"type\" : \"ACCESSOR\", \"value\" : 1 },\n"
-             << "        { \"type\" : \"ACCESSOR\", \"value\" : 2 },\n"
-             << "        { \"type\" : \"ACCESSOR\", \"value\" : 4 }\n"
-             << "      ]\n"
+        fout << "      \"version\" : \"" << oces::version_string() << "\"\n"
              << "    }\n" // OCES
              << "  },\n"; // extensions
     }
@@ -483,7 +473,7 @@ namespace oces
         // A position column from the ommatidia table (motivates memory in this writer struct)
 
         std::uint32_t sz = e.ommatidia.size();
-        if (!e.mirrorplanes.empty()) { sz /= 2; }
+        if (e.have_mirror) { sz /= 2; }
 
         // Rearrange the memory from the oces::eye
         sm::vvec<sm::vec<float, 3>> omm_positions (sz);

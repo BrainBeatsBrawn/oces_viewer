@@ -351,7 +351,8 @@ export namespace oces
                                 }
                             }
 
-                            p_eye->mirrorplanes.push_back (mp);
+                            p_eye->mirrorplane = mp;
+                            p_eye->have_mirror = true;
                             if constexpr (debug_gltf) {
                                 std::cout << "-- mirror plane: " << mp.normal << "/" << mp.origin << " (normal/origin)" << std::endl;
                             }
@@ -636,7 +637,7 @@ export namespace oces
             }
 
             // Act on mirror planes and add to position arrays
-            if (!this->eye.mirrorplanes.empty() && !this->ignore_mirrors) {
+            if (this->eye.have_mirror && !this->ignore_mirrors) {
                 this->eye.construct_mirror_eye();
             }
 
@@ -749,7 +750,7 @@ export namespace oces
                     this->read_rhabdomes_csv();
                 }
                 // Act on mirror planes and add to position arrays
-                if (!this->eye.mirrorplanes.empty() && !this->ignore_mirrors) {
+                if (this->eye.have_mirror && !this->ignore_mirrors) {
                     if (quiet == false) { std::cout << "Construct mirrored eye\n"; }
                     this->eye.construct_mirror_eye();
                 }
@@ -895,16 +896,13 @@ export namespace oces
                     throw std::runtime_error (std::format ("read_metadata_mirror_section_line: Failed to read '{}' with: incorrect number of cols (expect 2)", line));
                 }
 
-                if (this->eye.mirrorplanes.empty()) {
-                    oces::plane p;
-                    this->eye.mirrorplanes.push_back (p);
-                }
                 try {
                     if (tokens[0] == "mirrorplane_0_origin") {
-                        this->eye.mirrorplanes[0].origin.set_from_str (tokens[1], " ");
+                        this->eye.mirrorplane.origin.set_from_str (tokens[1], " ");
                     } else if (tokens[0] == "mirrorplane_0_normal") {
-                        this->eye.mirrorplanes[0].normal.set_from_str (tokens[1], " ");
+                        this->eye.mirrorplane.normal.set_from_str (tokens[1], " ");
                     }
+                    this->eye.have_mirror = true;
                 } catch (const std::exception& e) {
                     std::cerr << "Line " << line << " could not be read: " << e.what() << std::endl;
                 }
